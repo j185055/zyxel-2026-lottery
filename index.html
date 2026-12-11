@@ -39,7 +39,6 @@
 
   <!-- ==================== 大螢幕投影模式 (URL 帶有 ?mode=screen 時自動進入) ==================== -->
   <div id="screenView" class="hidden min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 text-white flex flex-col justify-between p-8 md:p-14 select-none relative overflow-hidden">
-    <!-- 背景光暈裝飾 -->
     <div class="absolute -top-32 -left-32 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
     <div class="absolute -bottom-32 -right-32 w-96 h-96 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -50,7 +49,7 @@
           Z
         </div>
         <div>
-          <p class="text-amber-300 font-bold tracking-widest text-sm uppercase">ZYXEL NETWORKS 勤紘科技</p>
+          <p class="text-amber-300 font-bold tracking-wider text-sm">Zyxel Taiwan</p>
           <h1 class="text-2xl md:text-3xl font-black tracking-wide">2026 勤紘科技尾牙｜幸運抽獎</h1>
         </div>
       </div>
@@ -100,7 +99,7 @@
 
     <!-- 底部提示 -->
     <footer class="relative z-10 flex items-center justify-between text-slate-400 text-sm border-t border-white/10 pt-4">
-      <span>2026 勤紘科技尾牙現場抽獎系統</span>
+      <span>Zyxel Taiwan｜2026 勤紘科技尾牙</span>
       <span id="screenProgressText">已開出獎項：0 / 38</span>
     </footer>
   </div>
@@ -115,7 +114,11 @@
             Z
           </div>
           <div>
-            <h1 class="font-black text-lg text-slate-900 leading-none">2026 勤紘科技尾牙｜現場抽獎系統</h1>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold text-blue-600 tracking-wide">Zyxel Taiwan</span>
+              <span class="text-slate-300">|</span>
+              <h1 class="font-black text-base sm:text-lg text-slate-900 leading-none">2026 勤紘科技尾牙｜現場抽獎系統</h1>
+            </div>
             <p class="text-xs text-slate-500 mt-1">共 <span id="headerTotalPeople">38</span> 位同仁 ｜ 總計 <span id="headerTotalPrizes">38</span> 個獎項（四獎以上限滿一年資格，採用零偏差等機率分配）</p>
           </div>
         </div>
@@ -315,7 +318,7 @@
   </div>
 
   <script>
-    // ==================== 1. 內建勤紘科技尾牙原始資料 ====================
+    // ==================== 1. 內建勤紘科技尾牙正式資料 ====================
     const DEFAULT_PEOPLE = [
       { empId: "NT126003", name: "楊昆偉", tenure: 10.0 },
       { empId: "NT126042", name: "黃東平", tenure: 10.0 },
@@ -379,35 +382,40 @@
       { id: "r_18", tier: "八獎", prize: "禮券6000", count: 2, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_19", tier: "八獎", prize: "ASUS 華碩Strix Scope II 96 Wireless 無線機械電競鍵盤 (NX SM軸/三模連接/PBT)", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_20", tier: "八獎", prize: "禮券5000", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_21", tier: "八獎", prize: "Logitech 羅技Wave Keys 人體工學鍵盤+LIFT 人體工學垂直滑鼠", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_21", tier: "八獎", prize: "APPLE HomePod mini 2", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_22", tier: "八獎", prize: "APPLE HomePod mini 2", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_23", tier: "九獎", prize: "STAUB圓形琺瑯鑄鐵鍋22cm-2.6L/顏色任選/新舊包裝隨機出貨(德國雙人牌集團官方直營)", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_24", tier: "九獎", prize: "Razer 雷蛇Basilisk V3 Pro 巴塞利斯蛇 V3 Pro 無線電競滑鼠", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_25", tier: "九獎", prize: "TATUNG 大同6人份大同寶寶台灣好食不鏽鋼電鍋TAC-06L-M BIF(大同寶寶插圖)", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_25", tier: "九獎", prize: "Logitech 羅技Wave Keys 人體工學鍵盤+LIFT 人體工學垂直滑鼠", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_26", tier: "九獎", prize: "Philips 飛利浦momo獨家 HX5070/01 Sonicare舒適清潔音波電動牙刷2入", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_27", tier: "九獎", prize: "禮券3000", count: 3, excludeWinners: true, minTenure: 0, winners: [] }
     ];
 
-    const STORAGE_KEY = "zyxel_2026_lottery_v3";
-    const CHANNEL_NAME = "zyxel_2026_lottery_sync";
-    const channel = new BroadcastChannel(CHANNEL_NAME);
+    const STORAGE_KEY = "zyxel_2026_lottery_v4";
+    const SCREEN_PAYLOAD_KEY = "zyxel_2026_screen_payload_v4";
+    const CHANNEL_NAME = "zyxel_2026_lottery_sync_v4";
+    let channel = null;
+    try {
+      channel = new BroadcastChannel(CHANNEL_NAME);
+    } catch (e) {}
+
+    let screenWindowRef = null;
 
     // ==================== 2. 系統狀態與兩階段等機率洗牌演算法 ====================
     let state = {
       people: [],
       rounds: [],
-      reverseOrder: true, // 預設九獎 -> 頭獎
+      reverseOrder: true,
       selectedRoundId: "r_27",
       bottomTab: "winners",
-      preAssignedMap: {}, // { roundId: [empId1, empId2, ...] } 預先等機率分配結果
-      absentEmpIds: []    // 重抽此位時標記為不在場的工號
+      preAssignedMap: {},
+      absentEmpIds: []
     };
 
     let isRolling = false;
     let rollingTimer = null;
-    let pendingDrawMode = "all"; // 'all' or 'one'
+    let pendingDrawMode = "all";
 
-    // Fisher-Yates 純隨機洗牌
     function fisherYatesShuffle(arr) {
       const copy = [...arr];
       for (let i = copy.length - 1; i > 0; i--) {
@@ -417,7 +425,6 @@
       return copy;
     }
 
-    // 兩階段等機率預先分配（確保每位資深同仁中大獎機率完全均等，且小獎不卡死）
     function recomputeFairAssignments() {
       const alreadyWonIds = new Set();
       state.rounds.forEach(r => {
@@ -426,8 +433,6 @@
         }
       });
       const absentSet = new Set(state.absentEmpIds || []);
-
-      // 尚未被排除的可用名單
       const availablePeople = state.people.filter(p => !alreadyWonIds.has(p.empId) && !absentSet.has(p.empId));
 
       // 第一階段：優先滿足有限制年資（minTenure >= 1）的剩餘名額
@@ -450,7 +455,7 @@
         }
       });
 
-      // 第二階段：將未被大獎選中的資深同仁 + 未滿一年同仁合併，純隨機洗牌分配給其餘不限年資的波次
+      // 第二階段：將剩餘資深同仁與未滿一年同仁合併洗牌分配
       const remainingPool = fisherYatesShuffle(availablePeople.filter(p => !usedInPhase1.has(p.empId)));
 
       state.rounds.forEach(r => {
@@ -478,9 +483,7 @@
           if (!state.preAssignedMap) recomputeFairAssignments();
           if (!state.absentEmpIds) state.absentEmpIds = [];
           return;
-        } catch (e) {
-          console.error("讀取存檔失敗，載入預設值", e);
-        }
+        } catch (e) {}
       }
       state.people = JSON.parse(JSON.stringify(DEFAULT_PEOPLE));
       state.rounds = JSON.parse(JSON.stringify(DEFAULT_ROUNDS));
@@ -527,7 +530,7 @@
       }
     }
 
-    // ==================== 4. 顯示文字格式化（絕不顯示部門/職稱/年資） ====================
+    // ==================== 4. 顯示文字格式化 ====================
     function formatPersonText(p) {
       return p.empId ? `${p.empId} ${p.name}` : p.name;
     }
@@ -701,7 +704,6 @@
           </tr>
         `;
 
-        // 建立已中獎對照表
         const wonMap = {};
         state.rounds.forEach(r => {
           r.winners.forEach(w => {
@@ -738,6 +740,7 @@
       state.selectedRoundId = id;
       saveState();
       renderAll();
+      announceRound();
     }
 
     function toggleOrder() {
@@ -770,7 +773,7 @@
       const round = getCurrentRound();
       if (!round) return;
       broadcastToScreen({
-        type: "ANNOUNCE",
+        type: round.winners.length > 0 ? "REVEAL" : "ANNOUNCE",
         round,
         totalDrawn: state.rounds.reduce((s, r) => s + r.winners.length, 0),
         totalPrizes: state.rounds.reduce((s, r) => s + r.count, 0)
@@ -799,7 +802,6 @@
       startRolling("one");
     }
 
-    // 取得本波符合資格的候選人（用於畫面滾動動畫展示）
     function getRollingPool(round) {
       const alreadyWonIds = new Set();
       if (round.excludeWinners) {
@@ -855,7 +857,6 @@
       const remaining = round.count - round.winners.length;
       const drawCount = pendingDrawMode === "one" ? 1 : remaining;
 
-      // 優先從兩階段等機率預先分配名單中依序取出得主
       let assignedIds = state.preAssignedMap[round.id] || [];
       const pickedPeople = [];
 
@@ -865,7 +866,6 @@
           const person = state.people.find(p => p.empId === nextId);
           if (person) pickedPeople.push({ empId: person.empId, name: person.name });
         } else {
-          // 若為現場新增的加碼波次（允許重複中獎），則從合資格名單即時隨機抽出
           const pool = getRollingPool(round).filter(p => !pickedPeople.some(x => x.empId === p.empId));
           if (pool.length > 0) {
             const rand = pool[Math.floor(Math.random() * pool.length)];
@@ -890,7 +890,6 @@
       });
     }
 
-    // 單人補抽（重抽此位）：標記原得主不在場，並對尚未開出的波次重新執行等機率洗牌
     function redrawSingleWinner(roundId, winnerIndex) {
       if (isRolling) return;
       const round = state.rounds.find(r => r.id === roundId);
@@ -906,7 +905,6 @@
 
       round.winners.splice(winnerIndex, 1);
 
-      // 重新計算公平配對並立刻補抽 1 位
       recomputeFairAssignments();
       const assignedIds = state.preAssignedMap[round.id] || [];
       if (assignedIds.length > 0) {
@@ -965,7 +963,7 @@
 
     function restoreDefaultData() {
       if (isRolling) return;
-      if (!confirm("確定要還原為最初內建的 38 人名單與 28 波次獎項嗎？")) return;
+      if (!confirm("確定要還原為最新內建的 38 人名單與 28 波次獎項嗎？")) return;
       localStorage.removeItem(STORAGE_KEY);
       loadState();
       renderAll();
@@ -1009,6 +1007,7 @@
       saveState();
       closeAddRoundModal();
       renderAll();
+      announceRound();
     }
 
     function switchBottomTab(tab) {
@@ -1132,21 +1131,34 @@
       event.target.value = "";
     }
 
-    // ==================== 8. 大螢幕視窗開啟與接收同步 ====================
+    // ==================== 8. 雙通道大螢幕同步機制（BroadcastChannel + PostMessage + 高頻輪詢） ====================
     function openScreenWindow() {
       const url = new URL(window.location.href);
       url.searchParams.set("mode", "screen");
-      window.open(url.toString(), "ZyxelLotteryScreen", "width=1280,height=720");
-      setTimeout(() => announceRound(), 600);
+      screenWindowRef = window.open(url.toString(), "ZyxelLotteryScreen", "width=1280,height=720");
+      setTimeout(() => announceRound(), 500);
+      setTimeout(() => announceRound(), 1200);
     }
 
     function broadcastToScreen(payload) {
-      localStorage.setItem("zyxel_2026_screen_payload", JSON.stringify(payload));
-      channel.postMessage(payload);
+      const enriched = { ...payload, timestamp: Date.now() };
+      const serialized = JSON.stringify(enriched);
+      localStorage.setItem(SCREEN_PAYLOAD_KEY, serialized);
+      if (channel) {
+        try { channel.postMessage(enriched); } catch (e) {}
+      }
+      if (screenWindowRef && !screenWindowRef.closed) {
+        try { screenWindowRef.postMessage(enriched, "*"); } catch (e) {}
+      }
     }
 
+    let lastRenderedSig = "";
     function renderScreenPayload(payload) {
       if (!payload) return;
+      const sig = `${payload.type}_${payload.timestamp || ""}_${payload.rollingText || ""}_${payload.round?.id || ""}_${payload.round?.winners?.length || 0}`;
+      if (sig === lastRenderedSig) return;
+      lastRenderedSig = sig;
+
       const idleBox = document.getElementById("screenIdleState");
       const activeBox = document.getElementById("screenActiveState");
       const rollingBox = document.getElementById("screenRollingBox");
@@ -1206,22 +1218,32 @@
         document.getElementById("adminView").classList.add("hidden");
         document.getElementById("screenView").classList.remove("hidden");
 
-        const lastPayload = localStorage.getItem("zyxel_2026_screen_payload");
-        if (lastPayload) {
-          try { renderScreenPayload(JSON.parse(lastPayload)); } catch (e) {}
-        }
+        const syncFromStorage = () => {
+          const raw = localStorage.getItem(SCREEN_PAYLOAD_KEY);
+          if (raw) {
+            try { renderScreenPayload(JSON.parse(raw)); } catch (e) {}
+          }
+        };
 
-        channel.onmessage = (event) => renderScreenPayload(event.data);
+        syncFromStorage();
+        if (channel) {
+          channel.onmessage = (event) => renderScreenPayload(event.data);
+        }
+        window.addEventListener("message", (event) => {
+          if (event.data && event.data.type) renderScreenPayload(event.data);
+        });
         window.addEventListener("storage", (e) => {
-          if (e.key === "zyxel_2026_screen_payload" && e.newValue) {
+          if (e.key === SCREEN_PAYLOAD_KEY && e.newValue) {
             try { renderScreenPayload(JSON.parse(e.newValue)); } catch (err) {}
           }
         });
+        // 每 150ms 主動檢查一次最新狀態，確保任何瀏覽器視窗設定下都能即時同步
+        setInterval(syncFromStorage, 150);
       } else {
         loadState();
         renderAll();
+        announceRound();
 
-        // 空白鍵快捷鍵控制開獎／停止
         window.addEventListener("keydown", (e) => {
           if (e.code === "Space" && document.activeElement.tagName !== "INPUT") {
             e.preventDefault();
