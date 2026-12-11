@@ -80,7 +80,7 @@
             <span id="screenPrizeCount">名額 1 名</span>
           </div>
           <h2 id="screenPrizeTitle" class="text-3xl md:text-5xl font-black text-white leading-tight drop-shadow">
-            iPhone 18 Pro 藍 256GB
+            iPhone 18 Pro 256GB
           </h2>
         </div>
 
@@ -218,7 +218,7 @@
             <div class="flex items-center gap-2">
               <span>快捷鍵：</span>
               <kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded font-mono text-slate-700">空白鍵</kbd>
-              <span>開始／停止開獎</span>
+              <span>立即開獎抽出</span>
             </div>
             <div class="flex items-center gap-2">
               <button id="stepDrawBtn" onclick="handleStepDraw()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-blue-400 hover:text-blue-600 font-bold text-slate-700 transition">
@@ -230,9 +230,9 @@
             </div>
           </div>
 
-          <!-- 滾動預覽提示（抽獎中顯示） -->
+          <!-- 滾動預覽提示（自動開獎動畫期間顯示） -->
           <div id="adminRollingBanner" class="hidden py-8 px-6 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-400 text-center space-y-2">
-            <p class="text-xs font-black tracking-widest text-blue-600 uppercase animate-pulse">正在隨機抽選中，按下「停止並揭曉」或空白鍵開獎</p>
+            <p class="text-xs font-black tracking-widest text-blue-600 uppercase animate-pulse">正在隨機抽選中，即將揭曉幸運得主...</p>
             <div id="adminRollingName" class="text-3xl font-black text-slate-900">NT126003 楊昆偉</div>
           </div>
 
@@ -361,7 +361,7 @@
     ];
 
     const DEFAULT_ROUNDS = [
-      { id: "r_0", tier: "頭獎", prize: "iPhone 18 Pro 藍 256GB", count: 1, excludeWinners: true, minTenure: 1, winners: [] },
+      { id: "r_0", tier: "頭獎", prize: "iPhone 18 Pro 256GB", count: 1, excludeWinners: true, minTenure: 1, winners: [] },
       { id: "r_1", tier: "二獎", prize: "iPad Pro 11吋 256G", count: 1, excludeWinners: true, minTenure: 1, winners: [] },
       { id: "r_2", tier: "三獎", prize: "2026 iPad Air M4晶片/11吋/WiFi/256G 平板電腦(Apple Pencil Pro組)", count: 1, excludeWinners: true, minTenure: 1, winners: [] },
       { id: "r_3", tier: "三獎", prize: "Dyson V16 Piston Animal 強勁雙錐吸塵器", count: 1, excludeWinners: true, minTenure: 1, winners: [] },
@@ -372,28 +372,28 @@
       { id: "r_8", tier: "五獎", prize: "Just Gold 鎮金店 9999黃金小金豆-二入", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_9", tier: "五獎", prize: "Apple Watch Series 12 42mm(鋁金屬/具備 GPS)", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_10", tier: "六獎", prize: "LG 樂金一級能效 12公升WiFi雙變頻 除濕機 DD121QWE0", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_11", tier: "六獎", prize: "Samsonite FLATFORM 上掀前開 28吋 可擴充行李箱+可折疊行李箱套(大型)", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_11", tier: "六獎", prize: "Samsonite FLATFORM  28吋 可擴充行李箱+可折疊行李箱套", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_12", tier: "六獎", prize: "Panasonic 國際牌11公升一級能效nanoeX除濕機(F-Y22PN)", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_13", tier: "六獎", prize: "禮券10000", count: 3, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_14", tier: "七獎", prize: "GARMINvivoactive 6 GPS 智慧腕錶", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_15", tier: "七獎", prize: "韓國MEDICUBE AGE-R Booster Pro多功能美容儀", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_16", tier: "七獎", prize: "ZWILLING 德國雙人】TWIN Pollux 七件式刀具刀座組", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_16", tier: "七獎", prize: "ZWILLING 德國雙人TWIN Pollux 七件式刀具刀座組", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_17", tier: "七獎", prize: "AirPods Pro 3", count: 3, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_18", tier: "八獎", prize: "禮券6000", count: 2, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_19", tier: "八獎", prize: "ASUS 華碩Strix Scope II 96 Wireless 無線機械電競鍵盤 (NX SM軸/三模連接/PBT)", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_19", tier: "八獎", prize: "ASUS 華碩Strix Scope II 96 Wireless 無線機械電競鍵盤", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_20", tier: "八獎", prize: "禮券5000", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_21", tier: "八獎", prize: "APPLE HomePod mini 2", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_22", tier: "八獎", prize: "APPLE HomePod mini 2", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_23", tier: "九獎", prize: "STAUB圓形琺瑯鑄鐵鍋22cm-2.6L/顏色任選/新舊包裝隨機出貨(德國雙人牌集團官方直營)", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_23", tier: "九獎", prize: "STAUB圓形琺瑯鑄鐵鍋22cm-2.6L", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_24", tier: "九獎", prize: "Razer 雷蛇Basilisk V3 Pro 巴塞利斯蛇 V3 Pro 無線電競滑鼠", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_25", tier: "九獎", prize: "Logitech 羅技Wave Keys 人體工學鍵盤+LIFT 人體工學垂直滑鼠", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_26", tier: "九獎", prize: "Philips 飛利浦momo獨家 HX5070/01 Sonicare舒適清潔音波電動牙刷2入", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_26", tier: "九獎", prize: "Philips 飛利浦 HX5070/01 Sonicare舒適清潔音波電動牙刷 2入", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_27", tier: "九獎", prize: "禮券3000", count: 3, excludeWinners: true, minTenure: 0, winners: [] }
     ];
 
-    const STORAGE_KEY = "zyxel_2026_lottery_v4";
-    const SCREEN_PAYLOAD_KEY = "zyxel_2026_screen_payload_v4";
-    const CHANNEL_NAME = "zyxel_2026_lottery_sync_v4";
+    const STORAGE_KEY = "zyxel_2026_lottery_v5";
+    const SCREEN_PAYLOAD_KEY = "zyxel_2026_screen_payload_v5";
+    const CHANNEL_NAME = "zyxel_2026_lottery_sync_v5";
     let channel = null;
     try {
       channel = new BroadcastChannel(CHANNEL_NAME);
@@ -414,6 +414,7 @@
 
     let isRolling = false;
     let rollingTimer = null;
+    let autoStopTimeout = null;
     let pendingDrawMode = "all";
 
     function fisherYatesShuffle(arr) {
@@ -617,15 +618,18 @@
       const stepBtn = document.getElementById("stepDrawBtn");
 
       if (isRolling) {
-        mainBtn.className = "py-4 px-5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-base shadow-lg shadow-rose-500/30 transition flex items-center justify-center gap-2 animate-pulse";
-        mainBtnText.textContent = "⏹ 停止並揭曉得主！";
+        mainBtn.className = "py-4 px-5 rounded-2xl bg-indigo-500 text-white font-black text-base shadow-md cursor-wait flex items-center justify-center gap-2 animate-pulse";
+        mainBtn.disabled = true;
+        mainBtnText.textContent = "🎰 正在抽出得主...";
         stepBtn.disabled = true;
       } else if (remaining === 0) {
         mainBtn.className = "py-4 px-5 rounded-2xl bg-slate-200 text-slate-500 font-black text-base cursor-not-allowed flex items-center justify-center gap-2";
+        mainBtn.disabled = true;
         mainBtnText.textContent = "✓ 本波已開獎完畢";
         stepBtn.disabled = true;
       } else {
         mainBtn.className = "py-4 px-5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-base shadow-md shadow-blue-500/20 transition flex items-center justify-center gap-2";
+        mainBtn.disabled = false;
         mainBtnText.textContent = `2. 立即開獎（一次抽出 ${remaining} 位）`;
         stepBtn.disabled = false;
       }
@@ -789,17 +793,15 @@
       });
     }
 
+    // 按一下即自動滾動 1.2 秒並抽出揭曉，不需再按停止鍵
     function handleMainDrawAction() {
-      if (isRolling) {
-        stopRollingAndCommit();
-      } else {
-        startRolling("all");
-      }
+      if (isRolling) return;
+      startAutoDraw("all");
     }
 
     function handleStepDraw() {
       if (isRolling) return;
-      startRolling("one");
+      startAutoDraw("one");
     }
 
     function getRollingPool(round) {
@@ -816,7 +818,7 @@
       });
     }
 
-    function startRolling(mode) {
+    function startAutoDraw(mode) {
       const round = getCurrentRound();
       if (!round) return;
       const remaining = round.count - round.winners.length;
@@ -845,11 +847,17 @@
           totalPrizes: state.rounds.reduce((s, r) => s + r.count, 0)
         });
       }, 65);
+
+      // 1.2 秒後自動停止滾動並直接揭曉得主
+      autoStopTimeout = setTimeout(() => {
+        stopRollingAndCommit();
+      }, 1200);
     }
 
     function stopRollingAndCommit() {
       if (!isRolling) return;
       clearInterval(rollingTimer);
+      clearTimeout(autoStopTimeout);
       isRolling = false;
       document.getElementById("adminRollingBanner").classList.add("hidden");
 
@@ -1131,7 +1139,7 @@
       event.target.value = "";
     }
 
-    // ==================== 8. 雙通道大螢幕同步機制（BroadcastChannel + PostMessage + 高頻輪詢） ====================
+    // ==================== 8. 雙通道大螢幕同步機制 ====================
     function openScreenWindow() {
       const url = new URL(window.location.href);
       url.searchParams.set("mode", "screen");
@@ -1237,7 +1245,6 @@
             try { renderScreenPayload(JSON.parse(e.newValue)); } catch (err) {}
           }
         });
-        // 每 150ms 主動檢查一次最新狀態，確保任何瀏覽器視窗設定下都能即時同步
         setInterval(syncFromStorage, 150);
       } else {
         loadState();
