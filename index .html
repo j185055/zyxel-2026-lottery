@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026 勤紘科技尾牙｜現場抽獎系統</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for Excel Import/Export -->
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+  <!-- Canvas Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Projector Stage Visual Effects */
+    @keyframes stagePulse {
+      0%, 100% {
+        box-shadow: 0 0 30px rgba(14, 165, 233, 0.35), inset 0 0 18px rgba(14, 165, 233, 0.2);
+      }
+      50% {
+        box-shadow: 0 0 55px rgba(250, 204, 21, 0.55), inset 0 0 28px rgba(250, 204, 21, 0.25);
+      }
+    }
+    .stage-glow {
+      animation: stagePulse 2.4s infinite ease-in-out;
+    }
+
+    @keyframes revealPop {
+      0% { transform: scale(0.84); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .reveal-pop {
+      animation: revealPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .float-slow {
+      animation: floatSlow 4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Stack -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Custom Modal Dialog -->
+  <div id="modal-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div id="modal-content" class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BIG PROJECTOR SCREEN VIEW (?view=projector OR Full-Screen Preview)    -->
+  <!-- ===================================================================== -->
+  <div id="projector-view" class="hidden fixed inset-0 z-40 bg-[#050f22] text-white flex flex-col justify-between overflow-hidden select-none">
+    <!-- Decorative Radial Glows -->
+    <div class="absolute inset-0 bg-gradient-to-br from-[#061329] via-[#0a2142] to-[#050d1d] pointer-events-none"></div>
+    <div class="absolute -top-48 -left-48 w-[34rem] h-[34rem] bg-cyan-500/15 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-48 -right-48 w-[36rem] h-[36rem] bg-amber-400/15 rounded-full blur-3xl pointer-events-none"></div>
+
+    <!-- Projector Top Header -->
+    <header class="relative z-10 px-8 md:px-14 pt-7 pb-5 flex items-center justify-between border-b border-white/10">
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-sky-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-cyan-500/30 font-black text-xl tracking-wider text-slate-950">
+          勤紘
+        </div>
+        <div>
+          <div class="text-xs md:text-sm uppercase tracking-[0.28em] text-cyan-300 font-bold">2026 ZYXEL / CHIN-HUNG GALA</div>
+          <h1 class="text-2xl md:text-3xl font-black tracking-wide bg-gradient-to-r from-white via-cyan-100 to-amber-200 bg-clip-text text-transparent">
+            2026 勤紘科技尾牙｜現場幸運抽獎
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button onclick="toggleProjectorMode()" id="proj-mode-btn" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-sm font-semibold transition cursor-pointer">
+          <span id="proj-mode-label">📺 切換中獎輪播</span>
+        </button>
+        <button onclick="closeProjectorPreview()" id="proj-exit-btn" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-rose-200 text-sm font-semibold transition cursor-pointer">
+          關閉預覽 (ESC)
+        </button>
+      </div>
+    </header>
+
+    <!-- Projector Main Stage -->
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-6 md:px-16 py-6 overflow-y-auto">
+      
+      <!-- STATE 1: STANDBY -->
+      <div id="proj-standby" class="text-center max-w-4xl mx-auto my-auto">
+        <div class="inline-flex items-center gap-2.5 px-5 py-2 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-base md:text-lg font-bold mb-8">
+          <span class="w-3 h-3 rounded-full bg-cyan-400 animate-ping"></span>
+          幸運抽獎即將開始
+        </div>
+        <h2 class="text-5xl md:text-7xl font-black tracking-tight mb-6 leading-tight bg-gradient-to-b from-white via-slate-100 to-cyan-200 bg-clip-text text-transparent drop-shadow-xl float-slow">
+          2026 勤紘科技尾牙
+        </h2>
+        <p class="text-2xl md:text-3xl text-amber-300 font-bold tracking-[0.2em] mb-12">
+          駿馬奔騰・再創高峰・好運連連
+        </p>
+        <div class="grid grid-cols-3 gap-6 max-w-2xl mx-auto">
+          <div class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6">
+            <div class="text-slate-400 text-sm mb-1">總獎項數</div>
+            <div id="proj-stat-total" class="text-4xl font-black text-amber-400">38</div>
+          </div>
+          <div class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6">
+            <div class="text-slate-400 text-sm mb-1">已抽出名額</div>
+            <div id="proj-stat-drawn" class="text-4xl font-black text-cyan-400">0</div>
+          </div>
+          <div class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6">
+            <div class="text-slate-400 text-sm mb-1">參與人數</div>
+            <div id="proj-stat-people" class="text-4xl font-black text-emerald-400">38</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATE 2: ACTIVE PRIZE (PREVIEW / ROLLING / REVEAL) -->
+      <div id="proj-active" class="hidden w-full max-w-6xl mx-auto flex flex-col items-center">
+        <div class="text-center mb-10">
+          <div class="flex flex-wrap items-center justify-center gap-3 mb-4">
+            <span id="proj-tier-badge" class="px-6 py-2 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black text-2xl md:text-3xl shadow-lg shadow-amber-500/30">
+              頭獎
+            </span>
+            <span id="proj-quota-badge" class="px-5 py-2 rounded-full bg-white/10 border border-white/20 text-cyan-200 font-bold text-lg md:text-xl">
+              名額：1 名
+            </span>
+          </div>
+          <h2 id="proj-prize-title" class="text-3xl md:text-5xl font-black text-white tracking-tight drop-shadow-md max-w-4xl mx-auto leading-snug">
+            iPhone 18 Pro 藍 256GB
+          </h2>
+        </div>
+
+        <!-- Preview Box -->
+        <div id="proj-preview-box" class="w-full max-w-2xl bg-white/5 backdrop-blur-md border border-cyan-400/35 rounded-3xl p-12 text-center stage-glow">
+          <div class="text-cyan-300 text-2xl font-bold mb-4">即將抽出本波幸運得主</div>
+          <div class="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-bold text-xl">
+            <span>⏳ 準備開獎...</span>
+          </div>
+        </div>
+
+        <!-- Rolling & Revealed Winner Cards -->
+        <div id="proj-slots-grid" class="hidden w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 justify-items-center"></div>
+      </div>
+
+      <!-- STATE 3: WINNERS CAROUSEL -->
+      <div id="proj-carousel" class="hidden w-full max-w-5xl mx-auto text-center">
+        <div class="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-base font-bold mb-6">
+          🏆 恭喜以下幸運得獎同仁（每 8 秒自動輪播）
+        </div>
+        <div id="proj-carousel-card" class="bg-white/5 backdrop-blur-md border border-white/15 rounded-3xl p-10 md:p-14 min-h-[320px] flex flex-col items-center justify-center"></div>
+        <div id="proj-carousel-dots" class="flex items-center justify-center gap-2.5 mt-6"></div>
+      </div>
+
+    </main>
+
+    <!-- Projector Footer -->
+    <footer class="relative z-10 px-8 md:px-14 py-4 border-t border-white/10 flex items-center justify-between text-sm text-slate-400">
+      <div>2026 勤紘科技股份有限公司・尾牙聯歡晚會</div>
+      <div class="text-cyan-300/80 font-medium">大螢幕即時同步連線中</div>
+    </footer>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- STREAMLINED ADMIN CONTROL CONSOLE                                     -->
+  <!-- ===================================================================== -->
+  <div id="console-view" class="flex-1 flex flex-col">
+
+    <!-- Clean Top Header Bar -->
+    <header class="bg-[#0f2342] text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-[1440px] mx-auto px-4 md:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand & Title -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-400 to-cyan-300 text-slate-950 font-black flex items-center justify-center text-base shadow-sm">
+            勤紘
+          </div>
+          <div>
+            <h1 class="text-base md:text-xl font-black tracking-tight text-white">
+              2026 勤紘科技尾牙 現場抽獎系統
+            </h1>
+            <p class="text-[11px] text-cyan-300/90 hidden sm:block">
+              四獎以上資格鎖定已啟用・雙螢幕即時同步
+            </p>
+          </div>
+        </div>
+
+        <!-- Quick Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openProjectorWindow()" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs md:text-sm font-black shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            <span>開啟大螢幕投影</span>
+          </button>
+
+          <button onclick="openProjectorPreview()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs md:text-sm font-semibold transition cursor-pointer">
+            切換大螢幕預覽
+          </button>
+
+          <button onclick="startCarouselMode()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-300 text-xs md:text-sm font-semibold transition cursor-pointer">
+            中獎名單輪播
+          </button>
+
+          <button onclick="openImportExcelModal()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs md:text-sm font-semibold transition cursor-pointer">
+            匯入 Excel
+          </button>
+
+          <button onclick="exportWinnersExcel()" class="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs md:text-sm font-bold transition cursor-pointer">
+            匯出中獎結果
+          </button>
+
+          <button onclick="confirmResetAll()" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 text-xs md:text-sm font-semibold transition cursor-pointer">
+            重置抽獎紀錄
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 md:px-6 py-6 space-y-6">
+
+      <!-- Upper Split Grid: Left Prize Round Queue + Center Active Stage Panel -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- LEFT COLUMN (5 cols): Prize Round Selector & Queue -->
+        <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
+          <!-- Queue Header -->
+          <div class="p-4 border-b border-slate-100 bg-slate-50/70 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <h2 class="text-base font-black text-slate-800">獎項波次清單</h2>
+                <span id="queue-progress-pill" class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-xs font-bold">
+                  0 / 38 已抽出
+                </span>
+              </div>
+              <button onclick="openAddBonusModal()" class="px-3 py-1.5 rounded-xl bg-[#0f2342] hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
+                + 新增現場加碼
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <button onclick="toggleQueueOrder()" id="queue-order-btn" class="flex-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition text-left cursor-pointer">
+                ⇅ 順序：九獎 ➔ 頭獎
+              </button>
+              <select id="queue-filter" onchange="renderQueue()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-none focus:border-sky-500">
+                <option value="ALL">全部波次 (28)</option>
+                <option value="UNDRAWN">僅看待抽獎</option>
+                <option value="DRAWN">僅看已開獎</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Scrollable Round List -->
+          <div id="round-queue-list" class="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+            <!-- Rendered by JS -->
+          </div>
+        </section>
+
+        <!-- RIGHT/CENTER COLUMN (7 cols): Active Stage & Control Panel -->
+        <section class="lg:col-span-7 space-y-5">
+
+          <!-- Active Prize Control Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 md:p-7 space-y-6">
+            
+            <!-- Top Metadata & Settings Strip -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="active-tier-badge" class="px-3.5 py-1 rounded-xl bg-sky-100 text-sky-900 font-black text-sm">
+                  九獎
+                </span>
+                <span id="active-quota-badge" class="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">
+                  抽出 1 名
+                </span>
+                <span id="active-rule-badge" class="hidden px-3 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-bold text-xs">
+                  🔒 四獎以上資格鎖定
+                </span>
+              </div>
+
+              <!-- Sound Mute/Unmute & Standby Controls -->
+              <div class="flex items-center gap-2">
+                <button onclick="toggleSound()" id="sound-toggle-btn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+                  🔊 音效開啟
+                </button>
+                <button onclick="sendStandby()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+                  大螢幕回待機
+                </button>
+              </div>
+            </div>
+
+            <!-- Active Prize Title -->
+            <div>
+              <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">目前選擇抽獎項目</div>
+              <h2 id="active-prize-name" class="text-2xl md:text-3xl font-black text-slate-900 leading-snug">
+                --
+              </h2>
+            </div>
+
+            <!-- Display Options Strip -->
+            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 flex flex-wrap items-center justify-between gap-4 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-slate-600">大螢幕顯示格式：</span>
+                <select id="active-display-format" onchange="updateActiveRoundOptions()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 font-semibold text-slate-800 focus:outline-none focus:border-sky-500">
+                  <option value="部門／工號／姓名">部門／工號／姓名</option>
+                  <option value="工號／姓名">工號／姓名</option>
+                  <option value="僅姓名">僅姓名</option>
+                </select>
+              </div>
+
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input type="checkbox" id="active-exclude-winners" onchange="updateActiveRoundOptions()" class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500">
+                <span class="font-bold text-slate-700">排除已中獎同仁（不重複中獎）</span>
+              </label>
+            </div>
+
+            <!-- Big Tactile Stage Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <button onclick="previewActiveOnProjector()" class="px-5 py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-sm md:text-base shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                <span>1. 大螢幕預告獎項</span>
+              </button>
+
+              <button onclick="handleMainDrawAction()" id="main-draw-btn" class="px-5 py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-slate-950 font-black text-sm md:text-base shadow-md shadow-sky-500/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                <span id="main-draw-btn-text">2. 開始滾動／立即開獎</span>
+              </button>
+            </div>
+
+            <!-- Secondary Single-Draw & Reset Row -->
+            <div id="secondary-controls-row" class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button onclick="drawOneSlot()" id="draw-one-btn" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs md:text-sm shadow-2xs transition cursor-pointer">
+                🎯 逐一揭曉 (抽 1 位)
+              </button>
+
+              <div class="flex items-center gap-2 text-xs text-slate-400">
+                <span>快捷鍵：<kbd class="px-2 py-0.5 bg-slate-100 border border-slate-300 rounded text-slate-700 font-mono">空白鍵</kbd> 開始／停止開獎</span>
+              </div>
+
+              <button onclick="resetActiveRound()" id="reset-round-btn" class="hidden px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold transition cursor-pointer">
+                整波重置重抽
+              </button>
+            </div>
+
+            <!-- Drawn Winners Card Area for Active Round -->
+            <div class="pt-4 border-t border-slate-100 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black text-slate-700">本波開獎結果</h3>
+                <span id="active-drawn-status" class="text-xs font-bold text-slate-500">尚未開獎</span>
+              </div>
+
+              <div id="active-winners-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Winner cards injected via JS -->
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Bottom Drawer: 中獎總表 & 參加名單 (38人) -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <!-- Drawer Tabs Header -->
+        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button onclick="switchBottomTab('winners')" id="btab-winners" class="px-4 py-2 rounded-xl bg-[#0f2342] text-white text-xs md:text-sm font-black transition cursor-pointer">
+              🏆 中獎總表 (<span id="btab-winners-count">0</span>)
+            </button>
+            <button onclick="switchBottomTab('participants')" id="btab-participants" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs md:text-sm font-bold transition cursor-pointer">
+              👥 參加名單 (<span id="btab-people-count">38</span>人)
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input type="text" id="bottom-search" oninput="renderBottomDrawer()" placeholder="搜尋工號、姓名、部門或獎項..." class="px-3.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs md:text-sm w-56 sm:w-64 focus:outline-none focus:border-sky-500">
+            <button onclick="openAddParticipantModal()" id="add-person-btn" class="hidden px-3.5 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black transition cursor-pointer">
+              + 新增參加人員
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 1: Winners Summary Table -->
+        <div id="bottom-panel-winners" class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50/60 border-b border-slate-200 text-xs font-bold text-slate-500">
+                <th class="py-3 px-4">獎別</th>
+                <th class="py-3 px-4">獎品名稱</th>
+                <th class="py-3 px-4">員工編號</th>
+                <th class="py-3 px-4">姓名</th>
+                <th class="py-3 px-4">部門</th>
+                <th class="py-3 px-4">操作</th>
+              </tr>
+            </thead>
+            <tbody id="winners-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- Tab 2: Participants Roster Table (Strictly NO Tenure & NO Check-in) -->
+        <div id="bottom-panel-participants" class="hidden overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50/60 border-b border-slate-200 text-xs font-bold text-slate-500">
+                <th class="py-3 px-4">員工編號</th>
+                <th class="py-3 px-4">姓名</th>
+                <th class="py-3 px-4">部門</th>
+                <th class="py-3 px-4">職稱</th>
+                <th class="py-3 px-4">中獎狀態</th>
+              </tr>
+            </thead>
+            <tbody id="participants-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT ENGINE                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    // Pre-loaded 38 Employees (tenure is strictly internal for eligibility logic, NEVER displayed)
+    const INITIAL_EMPLOYEES = [
+      {"empId": "NT126003", "name": "楊昆偉", "dept": "業務部", "title": "專員", "tenure": 10.0},
+      {"empId": "NT126042", "name": "黃東平", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126083", "name": "蕭翠萍", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126085", "name": "陳傳憲", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126116", "name": "陳佳鎂", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126147", "name": "方怡瑩", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126210", "name": "施潔馨", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126219", "name": "何振寰", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126223", "name": "王晴", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126277", "name": "王冠捷", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126278", "name": "蔡承均", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126281", "name": "劉剛廷", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126298", "name": "李璧辰", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126323", "name": "高翊翔", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126331", "name": "劉昌達", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126345", "name": "吳永明", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126348", "name": "馬偉翔", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126375", "name": "朱毅運", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126382", "name": "蕭新騰", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126384", "name": "于婷", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126388", "name": "楊琮全", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126390", "name": "傅郁中", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126395", "name": "賴柏君", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126397", "name": "余博涵", "dept": "", "title": "", "tenure": 10.0},
+      {"empId": "NT126399", "name": "李嘉怡", "dept": "", "title": "", "tenure": 3.0},
+      {"empId": "NT126404", "name": "曾冠穎", "dept": "", "title": "", "tenure": 3.0},
+      {"empId": "NT126405", "name": "凌家琪", "dept": "", "title": "", "tenure": 3.0},
+      {"empId": "NT126411", "name": "楊景浩", "dept": "", "title": "", "tenure": 3.0},
+      {"empId": "NT126412", "name": "蔡瑄儒", "dept": "", "title": "", "tenure": 3.0},
+      {"empId": "NT126413", "name": "吳文祺", "dept": "", "title": "", "tenure": 3.0},
+      {"empId": "NT201085", "name": "龔宜靜", "dept": "", "title": "", "tenure": 0.9},
+      {"empId": "NT201161", "name": "瞿孝珊", "dept": "", "title": "", "tenure": 0.9},
+      {"empId": "NT201163", "name": "林怡汝", "dept": "", "title": "", "tenure": 0.6},
+      {"empId": "NT201167", "name": "梁展嘉", "dept": "", "title": "", "tenure": 0.6},
+      {"empId": "NT201192", "name": "高義琪", "dept": "", "title": "", "tenure": 0.6},
+      {"empId": "NT201245", "name": "楊伯鏞", "dept": "", "title": "", "tenure": 0.4},
+      {"empId": "NT201248", "name": "廖婉菁", "dept": "", "title": "", "tenure": 0.3},
+      {"empId": "NT201413", "name": "郭美脩", "dept": "", "title": "", "tenure": 0.1}
+    ];
+
+    // Pre-loaded 28 Prize Rounds (minTenure: 1 for 頭獎~四獎, minTenure: 0 for 五獎~九獎)
+    const INITIAL_ROUNDS = [
+      {"id": "r_0", "tier": "頭獎", "prize": "iPhone 18 Pro 藍 256GB", "count": 1, "minTenure": 1},
+      {"id": "r_1", "tier": "二獎", "prize": "iPad Pro 11吋 256G", "count": 1, "minTenure": 1},
+      {"id": "r_2", "tier": "三獎", "prize": "2026 iPad Air M4晶片/11吋/WiFi/256G 平板電腦(Apple Pencil Pro組)", "count": 1, "minTenure": 1},
+      {"id": "r_3", "tier": "三獎", "prize": "Dyson V16 Piston Animal 強勁雙錐吸塵器", "count": 1, "minTenure": 1},
+      {"id": "r_4", "tier": "四獎", "prize": "Apple Watch Ultra 4", "count": 2, "minTenure": 1},
+      {"id": "r_5", "tier": "四獎", "prize": "MacBook Neo", "count": 2, "minTenure": 1},
+      {"id": "r_6", "tier": "五獎", "prize": "Panasonic 國際牌高滲透奈米水離子吹風機 (EH-NC80-T)", "count": 2, "minTenure": 0},
+      {"id": "r_7", "tier": "五獎", "prize": "Dyson V15 Detect™ Fluffy 智慧無線吸塵器", "count": 1, "minTenure": 0},
+      {"id": "r_8", "tier": "五獎", "prize": "Just Gold 鎮金店 9999黃金小金豆-二入", "count": 1, "minTenure": 0},
+      {"id": "r_9", "tier": "五獎", "prize": "Apple Watch Series 12 42mm(鋁金屬/具備 GPS)", "count": 1, "minTenure": 0},
+      {"id": "r_10", "tier": "六獎", "prize": "LG 樂金一級能效 12公升WiFi雙變頻 除濕機 DD121QWE0", "count": 1, "minTenure": 0},
+      {"id": "r_11", "tier": "六獎", "prize": "Samsonite FLATFORM 上掀前開 28吋 可擴充行李箱+可折疊行李箱套(大型)", "count": 1, "minTenure": 0},
+      {"id": "r_12", "tier": "六獎", "prize": "Panasonic 國際牌11公升一級能效nanoeX除濕機(F-Y22PN)", "count": 1, "minTenure": 0},
+      {"id": "r_13", "tier": "六獎", "prize": "禮券10000", "count": 3, "minTenure": 0},
+      {"id": "r_14", "tier": "七獎", "prize": "GARMINvivoactive 6 GPS 智慧腕錶", "count": 1, "minTenure": 0},
+      {"id": "r_15", "tier": "七獎", "prize": "韓國MEDICUBE AGE-R Booster Pro多功能美容儀", "count": 1, "minTenure": 0},
+      {"id": "r_16", "tier": "七獎", "prize": "ZWILLING 德國雙人】TWIN Pollux 七件式刀具刀座組", "count": 1, "minTenure": 0},
+      {"id": "r_17", "tier": "七獎", "prize": "AirPods Pro 3", "count": 3, "minTenure": 0},
+      {"id": "r_18", "tier": "八獎", "prize": "禮券6000", "count": 2, "minTenure": 0},
+      {"id": "r_19", "tier": "八獎", "prize": "ASUS 華碩Strix Scope II 96 Wireless 無線機械電競鍵盤 (NX SM軸/三模連接/PBT)", "count": 1, "minTenure": 0},
+      {"id": "r_20", "tier": "八獎", "prize": "禮券5000", "count": 1, "minTenure": 0},
+      {"id": "r_21", "tier": "八獎", "prize": "Logitech 羅技Wave Keys 人體工學鍵盤+LIFT 人體工學垂直滑鼠", "count": 1, "minTenure": 0},
+      {"id": "r_22", "tier": "八獎", "prize": "APPLE HomePod mini 2", "count": 1, "minTenure": 0},
+      {"id": "r_23", "tier": "九獎", "prize": "STAUB圓形琺瑯鑄鐵鍋22cm-2.6L/顏色任選/新舊包裝隨機出貨(德國雙人牌集團官方直營)", "count": 1, "minTenure": 0},
+      {"id": "r_24", "tier": "九獎", "prize": "Razer 雷蛇Basilisk V3 Pro 巴塞利斯蛇 V3 Pro 無線電競滑鼠", "count": 1, "minTenure": 0},
+      {"id": "r_25", "tier": "九獎", "prize": "TATUNG 大同6人份大同寶寶台灣好食不鏽鋼電鍋TAC-06L-M BIF(大同寶寶插圖)", "count": 1, "minTenure": 0},
+      {"id": "r_26", "tier": "九獎", "prize": "Philips 飛利浦momo獨家 HX5070/01 Sonicare舒適清潔音波電動牙刷2入", "count": 1, "minTenure": 0},
+      {"id": "r_27", "tier": "九獎", "prize": "禮券3000", "count": 3, "minTenure": 0}
+    ].map(r => ({
+      ...r,
+      displayFormat: '部門／工號／姓名',
+      excludeWinners: true,
+      winners: []
+    }));
+
+    const STORAGE_KEY = 'zyxel_lottery_2026_state_v2';
+    const isProjectorWindow = new URLSearchParams(window.location.search).get('view') === 'projector';
+
+    let state = {
+      employees: JSON.parse(JSON.stringify(INITIAL_EMPLOYEES)),
+      rounds: JSON.parse(JSON.stringify(INITIAL_ROUNDS)),
+      forfeitedEmpIds: [], // Absent/forfeited winners excluded from redraws
+      selectedRoundId: 'r_27', // Default to first round in 九獎 -> 頭獎 order
+      queueOrder: 'ASC_PRIZE', // 'ASC_PRIZE' (九獎 -> 頭獎) | 'DESC_PRIZE' (頭獎 -> 九獎)
+      soundEnabled: true,
+      bottomTab: 'winners',
+      projector: {
+        mode: 'STANDBY', // 'STANDBY' | 'PREVIEW' | 'ROLLING' | 'REVEAL' | 'CAROUSEL'
+        roundId: null,
+        rollingSlots: [],
+        carouselIndex: 0
+      }
+    };
+
+    let rollTimer = null;
+    let carouselTimer = null;
+    let audioCtx = null;
+
+    // Cross-Window Sync via BroadcastChannel + localStorage fallback
+    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('zyxel_lottery_2026') : null;
+    if (channel) {
+      channel.onmessage = (e) => {
+        if (e.data && e.data.type === 'SYNC_STATE') {
+          state = e.data.payload;
+          renderAll();
+        }
+      };
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          state = JSON.parse(e.newValue);
+          renderAll();
+        } catch (err) {}
+      }
+    });
+
+    function syncAndSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      if (channel) {
+        channel.postMessage({ type: 'SYNC_STATE', payload: state });
+      }
+    }
+
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.rounds) && Array.isArray(parsed.employees)) {
+            state = { ...state, ...parsed };
+            if (state.projector && state.projector.mode === 'ROLLING') {
+              state.projector.mode = 'PREVIEW';
+              state.projector.rollingSlots = [];
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    // =====================================================================
+    // SYNTHESIZED SOUND EFFECTS (Web Audio API)
+    // =====================================================================
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTick() {
+      if (!state.soundEnabled) return;
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(500 + Math.random() * 220, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.055, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.045);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.05);
+      } catch (e) {}
+    }
+
+    function playFanfare() {
+      if (!state.soundEnabled) return;
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const freqs = [523.25, 659.25, 783.99, 1046.50];
+        freqs.forEach((f, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          const t = audioCtx.currentTime + i * 0.085;
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.15, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t);
+          osc.stop(t + 0.6);
+        });
+      } catch (e) {}
+    }
+
+    // =====================================================================
+    // ELIGIBILITY & DRAW LOGIC (Silent Tenure Enforcement)
+    // =====================================================================
+    function getAllWinnerIds() {
+      const set = new Set();
+      state.rounds.forEach(r => {
+        (r.winners || []).forEach(w => {
+          if (w && w.empId) set.add(w.empId);
+        });
+      });
+      return set;
+    }
+
+    function getEligiblePool(round) {
+      const globalWinners = getAllWinnerIds();
+      const roundWinners = new Set((round.winners || []).map(w => w.empId));
+      const forfeited = new Set(state.forfeitedEmpIds || []);
+
+      return state.employees.filter(emp => {
+        // Silent tenure rule: 頭獎~四獎 require tenure >= 1
+        if ((Number(emp.tenure) || 0) < (Number(round.minTenure) || 0)) return false;
+        // Exclude absent/forfeited employees
+        if (forfeited.has(emp.empId)) return false;
+        // Exclude previous winners if enabled
+        if (round.excludeWinners && globalWinners.has(emp.empId)) return false;
+        // Prevent duplicate in same round
+        if (roundWinners.has(emp.empId)) return false;
+        return true;
+      });
+    }
+
+    function getOrderedRounds() {
+      return state.queueOrder === 'ASC_PRIZE'
+        ? [...state.rounds].reverse()
+        : [...state.rounds];
+    }
+
+    function getActiveRound() {
+      return state.rounds.find(r => r.id === state.selectedRoundId) || getOrderedRounds()[0];
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-400 text-slate-950 border-amber-300',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg border text-xs md:text-sm font-bold transition-all ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    // =====================================================================
+    // STAGE ACTIONS
+    // =====================================================================
+    function selectRound(roundId) {
+      if (rollTimer) return;
+      state.selectedRoundId = roundId;
+      syncAndSave();
+      renderAll();
+    }
+
+    function previewActiveOnProjector() {
+      const round = getActiveRound();
+      if (!round) return;
+      stopRoll();
+      state.projector = {
+        mode: 'PREVIEW',
+        roundId: round.id,
+        rollingSlots: [],
+        carouselIndex: 0
+      };
+      syncAndSave();
+      renderAll();
+      showToast(`已將【${round.tier}】推送至大螢幕預告`, 'info');
+    }
+
+    function sendStandby() {
+      stopRoll();
+      state.projector = {
+        mode: 'STANDBY',
+        roundId: null,
+        rollingSlots: [],
+        carouselIndex: 0
+      };
+      syncAndSave();
+      renderAll();
+      showToast('大螢幕已切換回待機畫面', 'info');
+    }
+
+    function startCarouselMode() {
+      const drawn = state.rounds.filter(r => r.winners && r.winners.length > 0);
+      if (drawn.length === 0) {
+        showToast('目前尚無已開獎項目可供輪播', 'warning');
+        return;
+      }
+      stopRoll();
+      state.projector = {
+        mode: 'CAROUSEL',
+        roundId: null,
+        rollingSlots: [],
+        carouselIndex: 0
+      };
+      syncAndSave();
+      renderAll();
+      if (!isProjectorWindow) {
+        openProjectorPreview();
+      }
+    }
+
+    function handleMainDrawAction() {
+      const round = getActiveRound();
+      if (!round) return;
+
+      // If currently rolling, stop and reveal immediately!
+      if (state.projector.mode === 'ROLLING' && state.projector.roundId === round.id) {
+        completeRoll(round.id, state.projector.rollingSlots);
+        return;
+      }
+
+      const currentCount = (round.winners || []).length;
+      const needed = round.count - currentCount;
+      if (needed <= 0) {
+        showToast('本波次已開獎完畢', 'warning');
+        return;
+      }
+
+      const pool = getEligiblePool(round);
+      if (pool.length < needed) {
+        showToast('可抽獎人數不足，無法完成本波抽獎', 'error');
+        return;
+      }
+
+      const slots = [];
+      for (let i = currentCount; i < round.count; i++) {
+        slots.push(i);
+      }
+      beginRoll(round.id, slots);
+    }
+
+    function drawOneSlot() {
+      const round = getActiveRound();
+      if (!round) return;
+
+      if (state.projector.mode === 'ROLLING' && state.projector.roundId === round.id) {
+        completeRoll(round.id, state.projector.rollingSlots);
+        return;
+      }
+
+      const currentCount = (round.winners || []).length;
+      if (currentCount >= round.count) {
+        showToast('本波次名額已全數揭曉', 'warning');
+        return;
+      }
+
+      const pool = getEligiblePool(round);
+      if (pool.length < 1) {
+        showToast('可抽獎人數不足！', 'error');
+        return;
+      }
+
+      beginRoll(round.id, [currentCount]);
+    }
+
+    function beginRoll(roundId, slotIndices) {
+      stopRoll();
+      state.projector = {
+        mode: 'ROLLING',
+        roundId,
+        rollingSlots: slotIndices,
+        carouselIndex: 0
+      };
+      syncAndSave();
+      renderAll();
+
+      const round = state.rounds.find(r => r.id === roundId);
+      const pool = getEligiblePool(round);
+      let ticks = 0;
+      const autoStopTicks = 24; // ~1.6 seconds
+
+      rollTimer = setInterval(() => {
+        ticks++;
+        playTick();
+        // Animate rolling names in both console & projector
+        slotIndices.forEach(idx => {
+          const sample = pool[Math.floor(Math.random() * pool.length)];
+          if (!sample) return;
+          const projName = document.getElementById(`proj-slot-name-${idx}`);
+          const projSub = document.getElementById(`proj-slot-sub-${idx}`);
+          if (projName) projName.textContent = sample.name;
+          if (projSub) projSub.textContent = sample.dept ? `${sample.dept} ・ ${sample.empId}` : sample.empId;
+
+          const consoleName = document.getElementById(`console-rolling-name-${idx}`);
+          if (consoleName) consoleName.textContent = `${sample.empId} ${sample.name}`;
+        });
+
+        if (ticks >= autoStopTicks) {
+          completeRoll(roundId, slotIndices);
+        }
+      }, 65);
+    }
+
+    function stopRoll() {
+      if (rollTimer) {
+        clearInterval(rollTimer);
+        rollTimer = null;
+      }
+    }
+
+    function completeRoll(roundId, slotIndices) {
+      stopRoll();
+      const round = state.rounds.find(r => r.id === roundId);
+      if (!round) return;
+      if (!Array.isArray(round.winners)) round.winners = [];
+
+      // Clear target slots first if redrawing
+      slotIndices.forEach(idx => {
+        if (idx < round.winners.length) round.winners[idx] = null;
+      });
+
+      for (const idx of slotIndices) {
+        const pool = getEligiblePool(round);
+        if (pool.length === 0) break;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        round.winners[idx] = {
+          empId: picked.empId,
+          name: picked.name,
+          dept: picked.dept || '',
+          title: picked.title || ''
+        };
+      }
+
+      round.winners = round.winners.filter(Boolean);
+
+      state.projector = {
+        mode: 'REVEAL',
+        roundId,
+        rollingSlots: [],
+        carouselIndex: 0
+      };
+
+      playFanfare();
+      launchConfetti();
+      syncAndSave();
+      renderAll();
+    }
+
+    function redrawWinnerSlot(roundId, slotIndex) {
+      const round = state.rounds.find(r => r.id === roundId);
+      if (!round || !round.winners[slotIndex]) return;
+      const target = round.winners[slotIndex];
+
+      showModal(`
+        <div class="p-6 space-y-4">
+          <h3 class="text-lg font-black text-slate-900">重抽此得獎名額</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            即將作廢 <span class="font-bold text-slate-900">${target.empId} ${target.name}</span> 的【${round.tier}】中獎資格並立即重抽 1 位遞補得主。
+          </p>
+          <label class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 cursor-pointer">
+            <input type="checkbox" id="mark-absent-chk" checked class="w-4 h-4 rounded text-amber-600">
+            <span>標記為不在現場／放棄資格（後續重抽不再抽中此人）</span>
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer">取消</button>
+            <button id="confirm-redraw-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold cursor-pointer">立即重抽</button>
+          </div>
+        </div>
+      `);
+
+      document.getElementById('confirm-redraw-btn').onclick = () => {
+        const markAbsent = document.getElementById('mark-absent-chk').checked;
+        if (markAbsent && !state.forfeitedEmpIds.includes(target.empId)) {
+          state.forfeitedEmpIds.push(target.empId);
+        }
+        closeModal();
+        state.selectedRoundId = roundId;
+        beginRoll(roundId, [slotIndex]);
+      };
+    }
+
+    function resetActiveRound() {
+      const round = getActiveRound();
+      if (!round) return;
+      showConfirm(`重置【${round.tier}】`, `確定要清除「${round.prize}」已抽出的名單並重新抽獎嗎？`, () => {
+        round.winners = [];
+        if (state.projector.roundId === round.id) {
+          state.projector.mode = 'PREVIEW';
+        }
+        syncAndSave();
+        renderAll();
+        showToast(`已重置【${round.tier}】`, 'info');
+      });
+    }
+
+    function launchConfetti() {
+      if (typeof confetti !== 'function') return;
+      confetti({
+        particleCount: 95,
+        spread: 75,
+        origin: { y: 0.6 },
+        colors: ['#38bdf8', '#fbbf24', '#0ea5e9', '#f43f5e', '#ffffff']
+      });
+    }
+
+    // Spacebar Shortcut
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        const round = getActiveRound();
+        if (!round) return;
+        if (state.projector.mode === 'ROLLING') {
+          completeRoll(state.projector.roundId, state.projector.rollingSlots);
+        } else if ((round.winners || []).length < round.count) {
+          if (round.count > 1) drawOneSlot();
+          else handleMainDrawAction();
+        }
+      } else if (e.code === 'Escape') {
+        if (!isProjectorWindow && !document.getElementById('projector-view').classList.contains('hidden')) {
+          closeProjectorPreview();
+        }
+      }
+    });
+
+    // =====================================================================
+    // PROJECTOR WINDOW & PREVIEW CONTROLS
+    // =====================================================================
+    function openProjectorWindow() {
+      syncAndSave();
+      const url = new URL(window.location.href);
+      url.searchParams.set('view', 'projector');
+      const win = window.open(url.toString(), 'Zyxel2026Projector', 'width=1280,height=720');
+      if (!win) {
+        showToast('瀏覽器阻擋了彈出視窗，已為您開啟本機全螢幕預覽', 'warning');
+        openProjectorPreview();
+      } else {
+        showToast('已開啟大螢幕投影視窗，可拖曳至外接螢幕全螢幕播放', 'success');
+      }
+    }
+
+    function openProjectorPreview() {
+      document.getElementById('projector-view').classList.remove('hidden');
+      renderProjector();
+    }
+
+    function closeProjectorPreview() {
+      if (isProjectorWindow) return;
+      document.getElementById('projector-view').classList.add('hidden');
+    }
+
+    function toggleProjectorMode() {
+      if (state.projector.mode === 'CAROUSEL') {
+        sendStandby();
+      } else {
+        startCarouselMode();
+      }
+    }
+
+    // =====================================================================
+    // RENDERING FUNCTIONS (Strictly Zero Tenure Display)
+    // =====================================================================
+    function toggleQueueOrder() {
+      state.queueOrder = state.queueOrder === 'ASC_PRIZE' ? 'DESC_PRIZE' : 'ASC_PRIZE';
+      syncAndSave();
+      renderQueue();
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      syncAndSave();
+      renderActiveStage();
+    }
+
+    function updateActiveRoundOptions() {
+      const round = getActiveRound();
+      if (!round) return;
+      round.displayFormat = document.getElementById('active-display-format').value;
+      round.excludeWinners = document.getElementById('active-exclude-winners').checked;
+      syncAndSave();
+      renderAll();
+    }
+
+    function renderQueue() {
+      const listEl = document.getElementById('round-queue-list');
+      const filterVal = document.getElementById('queue-filter').value;
+      const ordered = getOrderedRounds();
+
+      const totalSlots = state.rounds.reduce((sum, r) => sum + (Number(r.count) || 0), 0);
+      const totalDrawn = state.rounds.reduce((sum, r) => sum + (r.winners ? r.winners.length : 0), 0);
+      document.getElementById('queue-progress-pill').textContent = `${totalDrawn} / ${totalSlots} 已抽出`;
+      document.getElementById('queue-order-btn').textContent = state.queueOrder === 'ASC_PRIZE'
+        ? '⇅ 順序：九獎 ➔ 頭獎'
+        : '⇅ 順序：頭獎 ➔ 九獎';
+
+      const filtered = ordered.filter(r => {
+        const drawn = (r.winners || []).length;
+        if (filterVal === 'UNDRAWN') return drawn < r.count;
+        if (filterVal === 'DRAWN') return drawn >= r.count;
+        return true;
+      });
+
+      listEl.innerHTML = filtered.map(r => {
+        const drawn = (r.winners || []).length;
+        const isDone = drawn >= r.count;
+        const isSelected = r.id === state.selectedRoundId;
+        const isSeniorLocked = (Number(r.minTenure) || 0) >= 1;
+
+        let statusBadge = `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold">待抽獎</span>`;
+        if (isDone) {
+          statusBadge = `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[11px] font-bold">✓ 已開獎</span>`;
+        } else if (drawn > 0) {
+          statusBadge = `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[11px] font-bold">進行中 (${drawn}/${r.count})</span>`;
+        }
+
+        let tierClass = 'bg-sky-50 text-sky-800 border-sky-200';
+        if (r.tier === '頭獎') tierClass = 'bg-amber-400 text-slate-950 border-amber-400';
+        else if (['二獎', '三獎', '四獎'].includes(r.tier)) tierClass = 'bg-amber-50 text-amber-800 border-amber-200';
+
+        return `
+          <div onclick="selectRound('${r.id}')" class="p-3.5 cursor-pointer transition flex items-start justify-between gap-3 ${isSelected ? 'bg-sky-50/90 border-l-4 border-l-sky-500' : 'hover:bg-slate-50'}">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2.5 py-0.5 rounded-md border text-xs font-black ${tierClass}">${r.tier}</span>
+                <span class="text-xs font-bold text-slate-500">${r.count} 名</span>
+                ${isSeniorLocked ? '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-semibold">🔒 資格條件已套用</span>' : ''}
+              </div>
+              <div class="text-sm font-bold text-slate-800 truncate" title="${r.prize}">${r.prize}</div>
+            </div>
+            <div class="shrink-0 pt-0.5">${statusBadge}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderActiveStage() {
+      const round = getActiveRound();
+      if (!round) return;
+
+      document.getElementById('active-tier-badge').textContent = round.tier;
+      document.getElementById('active-quota-badge').textContent = `抽出 ${round.count} 名`;
+      document.getElementById('active-prize-name').textContent = round.prize;
+
+      const ruleBadge = document.getElementById('active-rule-badge');
+      if ((Number(round.minTenure) || 0) >= 1) {
+        ruleBadge.classList.remove('hidden');
+      } else {
+        ruleBadge.classList.add('hidden');
+      }
+
+      document.getElementById('sound-toggle-btn').textContent = state.soundEnabled ? '🔊 音效開啟' : '🔇 音效靜音';
+      document.getElementById('active-display-format').value = round.displayFormat || '部門／工號／姓名';
+      document.getElementById('active-exclude-winners').checked = round.excludeWinners !== false;
+
+      const winners = round.winners || [];
+      const isComplete = winners.length >= round.count;
+      const isRolling = state.projector.mode === 'ROLLING' && state.projector.roundId === round.id;
+
+      const mainBtn = document.getElementById('main-draw-btn');
+      const mainBtnText = document.getElementById('main-draw-btn-text');
+      const drawOneBtn = document.getElementById('draw-one-btn');
+      const resetBtn = document.getElementById('reset-round-btn');
+
+      if (isRolling) {
+        mainBtn.disabled = false;
+        mainBtn.className = 'px-5 py-4 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-black text-sm md:text-base shadow-md transition flex items-center justify-center gap-2 cursor-pointer';
+        mainBtnText.textContent = '⏹ 停止滾動並揭曉！';
+      } else if (isComplete) {
+        mainBtn.disabled = true;
+        mainBtn.className = 'px-5 py-4 rounded-2xl bg-slate-200 text-slate-400 font-black text-sm md:text-base flex items-center justify-center gap-2 cursor-not-allowed';
+        mainBtnText.textContent = '✓ 本波已開獎完畢';
+      } else {
+        mainBtn.disabled = false;
+        mainBtn.className = 'px-5 py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-slate-950 font-black text-sm md:text-base shadow-md shadow-sky-500/20 transition flex items-center justify-center gap-2 cursor-pointer';
+        mainBtnText.textContent = winners.length > 0 ? '2. 抽出剩餘全部名額' : '2. 開始滾動／立即開獎';
+      }
+
+      if (round.count > 1 && !isComplete) {
+        drawOneBtn.classList.remove('hidden');
+      } else {
+        drawOneBtn.classList.add('hidden');
+      }
+
+      if (winners.length > 0 && !isRolling) {
+        resetBtn.classList.remove('hidden');
+      } else {
+        resetBtn.classList.add('hidden');
+      }
+
+      document.getElementById('active-drawn-status').textContent = `已抽出 ${winners.length} / ${round.count} 名`;
+
+      // Render Winner Slots for this round (NO tenure!)
+      const cardsBox = document.getElementById('active-winners-cards');
+      const cards = [];
+      for (let i = 0; i < round.count; i++) {
+        const slotRolling = isRolling && state.projector.rollingSlots.includes(i);
+        const w = winners[i];
+
+        if (slotRolling) {
+          cards.push(`
+            <div class="p-4 rounded-2xl bg-sky-50 border-2 border-sky-400 flex items-center justify-between animate-pulse">
+              <div>
+                <div class="text-[11px] font-bold text-sky-600">名額 #${i + 1} 滾動中...</div>
+                <div id="console-rolling-name-${i}" class="text-lg font-black text-sky-950 mt-0.5">抽獎中</div>
+              </div>
+              <span class="text-xl">🎰</span>
+            </div>
+          `);
+        } else if (w) {
+          cards.push(`
+            <div class="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[11px] font-bold text-emerald-700">🎉 得主 #${i + 1}</div>
+                <div class="text-base font-black text-slate-900 mt-0.5">
+                  ${w.dept ? w.dept + ' / ' : ''}${w.empId} <span class="text-lg text-emerald-800">${w.name}</span>
+                </div>
+              </div>
+              <button onclick="redrawWinnerSlot('${round.id}', ${i})" class="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold transition shrink-0 cursor-pointer">
+                重抽此位
+              </button>
+            </div>
+          `);
+        } else {
+          cards.push(`
+            <div class="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 flex items-center justify-between text-slate-400">
+              <div class="text-xs font-bold">名額 #${i + 1} ・ 等待開獎</div>
+              <span class="text-xs">---</span>
+            </div>
+          `);
+        }
+      }
+      cardsBox.innerHTML = cards.join('');
+    }
+
+    function switchBottomTab(tab) {
+      state.bottomTab = tab;
+      const wBtn = document.getElementById('btab-winners');
+      const pBtn = document.getElementById('btab-participants');
+      const wPanel = document.getElementById('bottom-panel-winners');
+      const pPanel = document.getElementById('bottom-panel-participants');
+      const addPersonBtn = document.getElementById('add-person-btn');
+
+      if (tab === 'winners') {
+        wBtn.className = 'px-4 py-2 rounded-xl bg-[#0f2342] text-white text-xs md:text-sm font-black transition cursor-pointer';
+        pBtn.className = 'px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs md:text-sm font-bold transition cursor-pointer';
+        wPanel.classList.remove('hidden');
+        pPanel.classList.add('hidden');
+        addPersonBtn.classList.add('hidden');
+      } else {
+        pBtn.className = 'px-4 py-2 rounded-xl bg-[#0f2342] text-white text-xs md:text-sm font-black transition cursor-pointer';
+        wBtn.className = 'px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs md:text-sm font-bold transition cursor-pointer';
+        pPanel.classList.remove('hidden');
+        wPanel.classList.add('hidden');
+        addPersonBtn.classList.remove('hidden');
+      }
+      renderBottomDrawer();
+    }
+
+    function renderBottomDrawer() {
+      const q = (document.getElementById('bottom-search').value || '').trim().toLowerCase();
+
+      // Flatten all winners
+      const allWinners = [];
+      const wonPrizeByEmp = new Map();
+      state.rounds.forEach(r => {
+        (r.winners || []).forEach((w, idx) => {
+          allWinners.push({ round: r, winner: w, idx });
+          const arr = wonPrizeByEmp.get(w.empId) || [];
+          arr.push(`${r.tier} (${r.prize})`);
+          wonPrizeByEmp.set(w.empId, arr);
+        });
+      });
+
+      document.getElementById('btab-winners-count').textContent = allWinners.length;
+      document.getElementById('btab-people-count').textContent = state.employees.length;
+
+      // Render Winners Table (NO tenure!)
+      const wBody = document.getElementById('winners-table-body');
+      const filteredWinners = allWinners.filter(({ round, winner }) => {
+        if (!q) return true;
+        return `${round.tier} ${round.prize} ${winner.empId} ${winner.name} ${winner.dept}`.toLowerCase().includes(q);
+      });
+
+      if (filteredWinners.length === 0) {
+        wBody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-xs md:text-sm">尚無符合的中獎紀錄</td></tr>`;
+      } else {
+        wBody.innerHTML = filteredWinners.map(({ round, winner, idx }) => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-black text-sky-700">${round.tier}</td>
+            <td class="py-3 px-4 font-semibold text-slate-800 max-w-sm truncate" title="${round.prize}">${round.prize}</td>
+            <td class="py-3 px-4 font-mono font-bold text-slate-700">${winner.empId}</td>
+            <td class="py-3 px-4 font-black text-slate-900">${winner.name}</td>
+            <td class="py-3 px-4 text-slate-600">${winner.dept || '-'}</td>
+            <td class="py-3 px-4">
+              <button onclick="redrawWinnerSlot('${round.id}', ${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold transition cursor-pointer">
+                重抽此位
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // Render Participants Table (Strictly NO tenure & NO check-in!)
+      const pBody = document.getElementById('participants-table-body');
+      const filteredPeople = state.employees.filter(emp => {
+        if (!q) return true;
+        return `${emp.empId} ${emp.name} ${emp.dept} ${emp.title}`.toLowerCase().includes(q);
+      });
+
+      const forfeitedSet = new Set(state.forfeitedEmpIds || []);
+      pBody.innerHTML = filteredPeople.map(emp => {
+        const wonList = wonPrizeByEmp.get(emp.empId) || [];
+        const isForfeited = forfeitedSet.has(emp.empId);
+        let statusHtml = `<span class="text-slate-400 text-xs">待抽獎</span>`;
+        if (wonList.length > 0) {
+          statusHtml = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">🎉 ${wonList.join('、')}</span>`;
+        } else if (isForfeited) {
+          statusHtml = `<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-bold">已放棄／不在現場</span>`;
+        }
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-mono font-bold text-slate-700">${emp.empId}</td>
+            <td class="py-3 px-4 font-black text-slate-900">${emp.name}</td>
+            <td class="py-3 px-4 text-slate-600">${emp.dept || '-'}</td>
+            <td class="py-3 px-4 text-slate-600">${emp.title || '-'}</td>
+            <td class="py-3 px-4">${statusHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderProjector() {
+      const projView = document.getElementById('projector-view');
+      if (isProjectorWindow) {
+        projView.classList.remove('hidden');
+        document.getElementById('proj-exit-btn').classList.add('hidden');
+      }
+
+      const standbyEl = document.getElementById('proj-standby');
+      const activeEl = document.getElementById('proj-active');
+      const carouselEl = document.getElementById('proj-carousel');
+      const modeLabel = document.getElementById('proj-mode-label');
+
+      standbyEl.classList.add('hidden');
+      activeEl.classList.add('hidden');
+      carouselEl.classList.add('hidden');
+
+      if (carouselTimer && state.projector.mode !== 'CAROUSEL') {
+        clearInterval(carouselTimer);
+        carouselTimer = null;
+      }
+
+      const totalPrizes = state.rounds.reduce((s, r) => s + (Number(r.count) || 0), 0);
+      const totalDrawn = state.rounds.reduce((s, r) => s + (r.winners ? r.winners.length : 0), 0);
+
+      if (state.projector.mode === 'STANDBY' || (!state.projector.roundId && state.projector.mode !== 'CAROUSEL')) {
+        standbyEl.classList.remove('hidden');
+        modeLabel.textContent = '📺 切換中獎輪播';
+        document.getElementById('proj-stat-total').textContent = totalPrizes;
+        document.getElementById('proj-stat-drawn').textContent = totalDrawn;
+        document.getElementById('proj-stat-people').textContent = state.employees.length;
+        return;
+      }
+
+      if (state.projector.mode === 'CAROUSEL') {
+        carouselEl.classList.remove('hidden');
+        modeLabel.textContent = '🔙 返回待機畫面';
+        renderCarousel();
+        if (!carouselTimer) {
+          carouselTimer = setInterval(() => {
+            const drawn = state.rounds.filter(r => r.winners && r.winners.length > 0);
+            if (drawn.length > 0) {
+              state.projector.carouselIndex = (state.projector.carouselIndex + 1) % drawn.length;
+              renderCarousel();
+            }
+          }, 8000);
+        }
+        return;
+      }
+
+      const round = state.rounds.find(r => r.id === state.projector.roundId);
+      if (!round) {
+        standbyEl.classList.remove('hidden');
+        return;
+      }
+
+      activeEl.classList.remove('hidden');
+      modeLabel.textContent = '📺 切換中獎輪播';
+
+      document.getElementById('proj-tier-badge').textContent = round.tier;
+      document.getElementById('proj-quota-badge').textContent = `名額：${round.count} 名`;
+      document.getElementById('proj-prize-title').textContent = round.prize;
+
+      const previewBox = document.getElementById('proj-preview-box');
+      const slotsGrid = document.getElementById('proj-slots-grid');
+
+      if (state.projector.mode === 'PREVIEW' && (!round.winners || round.winners.length === 0)) {
+        previewBox.classList.remove('hidden');
+        slotsGrid.classList.add('hidden');
+      } else {
+        previewBox.classList.add('hidden');
+        slotsGrid.classList.remove('hidden');
+
+        if (round.count === 1) {
+          slotsGrid.className = 'w-full max-w-2xl mx-auto grid grid-cols-1 gap-6 justify-items-center';
+        } else if (round.count === 2) {
+          slotsGrid.className = 'w-full max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 justify-items-center';
+        } else {
+          slotsGrid.className = 'w-full max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 justify-items-center';
+        }
+
+        const fmt = round.displayFormat || '部門／工號／姓名';
+        const slots = [];
+        for (let i = 0; i < round.count; i++) {
+          const isRolling = state.projector.mode === 'ROLLING' && state.projector.rollingSlots.includes(i);
+          const w = (round.winners || [])[i];
+
+          if (isRolling) {
+            slots.push(`
+              <div class="w-full bg-gradient-to-b from-cyan-500/25 to-blue-900/40 backdrop-blur-md border-2 border-cyan-400 rounded-3xl p-8 text-center stage-glow">
+                <div class="text-xs uppercase tracking-widest text-cyan-300 font-bold mb-2">幸運滾動中 #${i + 1}</div>
+                <div id="proj-slot-sub-${i}" class="text-lg md:text-xl text-cyan-200 font-semibold mb-2">---</div>
+                <div id="proj-slot-name-${i}" class="text-4xl md:text-6xl font-black text-white tracking-wider">抽獎中</div>
+              </div>
+            `);
+          } else if (w) {
+            const sub = [];
+            if (fmt.includes('部門') && w.dept) sub.push(w.dept);
+            if (fmt.includes('工號')) sub.push(w.empId);
+            slots.push(`
+              <div class="w-full bg-gradient-to-b from-amber-400/20 via-amber-500/10 to-slate-900/60 backdrop-blur-md border-2 border-amber-400 rounded-3xl p-8 text-center shadow-2xl shadow-amber-500/20 reveal-pop">
+                <div class="inline-block px-3.5 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black mb-3">
+                  🎉 恭喜中獎 #${i + 1}
+                </div>
+                ${sub.length > 0 ? `<div class="text-lg md:text-2xl text-amber-200 font-bold mb-2 tracking-wide">${sub.join(' ・ ')}</div>` : ''}
+                <div class="text-4xl md:text-6xl font-black text-white tracking-wider drop-shadow">
+                  ${w.name}
+                </div>
+              </div>
+            `);
+          } else {
+            slots.push(`
+              <div class="w-full bg-white/5 border border-white/15 border-dashed rounded-3xl p-8 text-center flex flex-col items-center justify-center min-h-[195px]">
+                <div class="text-slate-400 text-sm font-semibold mb-1">名額 #${i + 1}</div>
+                <div class="text-2xl font-bold text-slate-500">等待揭曉</div>
+              </div>
+            `);
+          }
+        }
+        slotsGrid.innerHTML = slots.join('');
+      }
+    }
+
+    function renderCarousel() {
+      const drawn = state.rounds.filter(r => r.winners && r.winners.length > 0);
+      const cardEl = document.getElementById('proj-carousel-card');
+      const dotsEl = document.getElementById('proj-carousel-dots');
+      if (drawn.length === 0) {
+        cardEl.innerHTML = '<div class="text-2xl text-slate-400 font-bold">目前尚未抽出任何獎項</div>';
+        dotsEl.innerHTML = '';
+        return;
+      }
+      const idx = state.projector.carouselIndex % drawn.length;
+      const r = drawn[idx];
+      cardEl.innerHTML = `
+        <div class="px-6 py-1.5 rounded-full bg-amber-400 text-slate-950 font-black text-2xl mb-4">${r.tier}</div>
+        <h3 class="text-2xl md:text-4xl font-black text-white mb-8">${r.prize}</h3>
+        <div class="flex flex-wrap items-center justify-center gap-4">
+          ${r.winners.map(w => `
+            <div class="px-6 py-4 rounded-2xl bg-white/10 border border-amber-300/40 text-center">
+              <div class="text-sm text-amber-200 font-semibold">${w.dept ? w.dept + ' / ' : ''}${w.empId}</div>
+              <div class="text-3xl font-black text-white mt-1">${w.name}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      dotsEl.innerHTML = drawn.map((_, i) => `
+        <span class="h-2.5 rounded-full transition-all ${i === idx ? 'bg-amber-400 w-7' : 'bg-white/25 w-2.5'}"></span>
+      `).join('');
+    }
+
+    function renderAll() {
+      renderQueue();
+      renderActiveStage();
+      renderBottomDrawer();
+      renderProjector();
+    }
+
+    // =====================================================================
+    // MODALS & EXCEL IMPORT / EXPORT
+    // =====================================================================
+    function showModal(html) {
+      const bd = document.getElementById('modal-backdrop');
+      document.getElementById('modal-content').innerHTML = html;
+      bd.classList.remove('hidden');
+      bd.classList.add('flex');
+    }
+
+    function closeModal() {
+      const bd = document.getElementById('modal-backdrop');
+      bd.classList.add('hidden');
+      bd.classList.remove('flex');
+    }
+
+    function showConfirm(title, desc, onYes) {
+      showModal(`
+        <div class="p-6 space-y-4">
+          <h3 class="text-lg font-black text-slate-900">${title}</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">${desc}</p>
+          <div class="flex justify-end gap-2 pt-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer">取消</button>
+            <button id="modal-yes-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold cursor-pointer">確定執行</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('modal-yes-btn').onclick = () => {
+        closeModal();
+        onYes();
+      };
+    }
+
+    function openAddBonusModal() {
+      showModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-lg font-black text-slate-900">+ 新增現場加碼波次</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">獎別名稱</label>
+              <input type="text" id="bonus-tier" value="現場加碼獎" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">抽出名額</label>
+              <input type="number" id="bonus-count" min="1" max="50" value="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">加碼獎品內容</label>
+            <input type="text" id="bonus-prize" placeholder="例如：董事長現金加碼 10,000 元" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">抽獎資格範圍</label>
+            <select id="bonus-rule" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+              <option value="0" selected>全體參加同仁皆可抽</option>
+              <option value="1">比照四獎以上資格條件鎖定</option>
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer">取消</button>
+            <button onclick="saveBonusRound()" class="px-5 py-2 rounded-xl bg-[#0f2342] text-white text-sm font-bold cursor-pointer">新增波次</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveBonusRound() {
+      const tier = document.getElementById('bonus-tier').value.trim() || '現場加碼';
+      const prize = document.getElementById('bonus-prize').value.trim();
+      if (!prize) {
+        showToast('請輸入加碼獎品內容', 'warning');
+        return;
+      }
+      const count = Math.max(1, parseInt(document.getElementById('bonus-count').value, 10) || 1);
+      const minTenure = parseInt(document.getElementById('bonus-rule').value, 10) || 0;
+      const newId = 'r_bonus_' + Date.now();
+      const newRound = {
+        id: newId,
+        tier,
+        prize,
+        count,
+        minTenure,
+        displayFormat: '部門／工號／姓名',
+        excludeWinners: true,
+        winners: []
+      };
+
+      if (state.queueOrder === 'ASC_PRIZE') {
+        state.rounds.push(newRound);
+      } else {
+        state.rounds.unshift(newRound);
+      }
+      state.selectedRoundId = newId;
+      closeModal();
+      syncAndSave();
+      renderAll();
+      showToast(`已新增波次【${tier}】`, 'success');
+    }
+
+    function openAddParticipantModal() {
+      showModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-lg font-black text-slate-900">+ 新增參加人員</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">員工編號</label>
+              <input type="text" id="np-id" placeholder="NT201500" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">姓名</label>
+              <input type="text" id="np-name" placeholder="王小明" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">部門（選填）</label>
+              <input type="text" id="np-dept" placeholder="研發部" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">職稱（選填）</label>
+              <input type="text" id="np-title" placeholder="工程師" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer">取消</button>
+            <button onclick="saveNewParticipant()" class="px-5 py-2 rounded-xl bg-sky-500 text-slate-950 text-sm font-black cursor-pointer">加入名單</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveNewParticipant() {
+      const empId = document.getElementById('np-id').value.trim();
+      const name = document.getElementById('np-name').value.trim();
+      const dept = document.getElementById('np-dept').value.trim();
+      const title = document.getElementById('np-title').value.trim();
+      if (!empId || !name) {
+        showToast('請填寫員工編號與姓名', 'warning');
+        return;
+      }
+      state.employees.push({ empId, name, dept, title, tenure: 1.0 });
+      closeModal();
+      syncAndSave();
+      renderAll();
+      showToast(`已加入參加人員 ${empId} ${name}`, 'success');
+    }
+
+    function openImportExcelModal() {
+      showModal(`
+        <div class="p-6 space-y-5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-lg font-black text-slate-900">匯入 Excel 更新資料</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+          </div>
+
+          <div class="space-y-4">
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="font-bold text-sm text-slate-800">1. 更新抽獎獎項表 (.xlsx / .csv)</div>
+              <p class="text-xs text-slate-500">欄位需包含：獎別、獎品名稱、名額（四獎以上將自動套用資格鎖定）。</p>
+              <label class="inline-block px-4 py-2 rounded-xl bg-[#0f2342] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+                選擇獎項 Excel 檔案
+                <input type="file" accept=".xlsx,.xls,.csv" onchange="importRoundsFile(event)" class="hidden">
+              </label>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="font-bold text-sm text-slate-800">2. 更新參加人員名單 (.xlsx / .csv)</div>
+              <p class="text-xs text-slate-500">欄位需包含：員工編號、姓名（選填：部門、職稱）。</p>
+              <label class="inline-block px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black cursor-pointer">
+                選擇名單 Excel 檔案
+                <input type="file" accept=".xlsx,.xls,.csv" onchange="importEmployeesFile(event)" class="hidden">
+              </label>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+
+    function importRoundsFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+          const seniorTiers = ['頭獎', '二獎', '三獎', '四獎'];
+          const parsed = rows.map((r, i) => {
+            const tier = String(r['獎別'] || r['獎項等級'] || `獎項${i + 1}`).trim();
+            const prize = String(r['獎品名稱'] || r['獎品'] || '').trim();
+            const count = parseInt(r['名額'] || r['數量'] || 1, 10) || 1;
+            const minTenure = r['年資門檻'] !== undefined ? Number(r['年資門檻']) : (seniorTiers.includes(tier) ? 1 : 0);
+            return {
+              id: `r_imp_${i}_${Date.now()}`,
+              tier,
+              prize,
+              count,
+              minTenure,
+              displayFormat: '部門／工號／姓名',
+              excludeWinners: true,
+              winners: []
+            };
+          }).filter(r => r.prize);
+
+          if (parsed.length > 0) {
+            state.rounds = parsed;
+            state.selectedRoundId = getOrderedRounds()[0].id;
+            state.projector = { mode: 'STANDBY', roundId: null, rollingSlots: [], carouselIndex: 0 };
+            closeModal();
+            syncAndSave();
+            renderAll();
+            showToast(`成功匯入 ${parsed.length} 個獎項波次`, 'success');
+          }
+        } catch (err) {
+          showToast('獎項 Excel 解析失敗，請檢查欄位名稱', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function importEmployeesFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+          const parsed = rows.map(r => ({
+            empId: String(r['員工編號'] || r['工號'] || '').trim(),
+            name: String(r['姓名'] || '').trim(),
+            dept: String(r['部門'] || '').trim(),
+            title: String(r['職稱'] || '').trim(),
+            tenure: parseFloat(r['年資'] || r['年資(年)'] || 1) || 0
+          })).filter(emp => emp.empId && emp.name);
+
+          if (parsed.length > 0) {
+            state.employees = parsed;
+            closeModal();
+            syncAndSave();
+            renderAll();
+            showToast(`成功匯入 ${parsed.length} 位參加人員`, 'success');
+          }
+        } catch (err) {
+          showToast('名單 Excel 解析失敗，請檢查欄位名稱', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportWinnersExcel() {
+      const rows = [];
+      state.rounds.forEach(r => {
+        if (r.winners && r.winners.length > 0) {
+          r.winners.forEach(w => {
+            rows.push({
+              '獎別': r.tier,
+              '獎品名稱': r.prize,
+              '員工編號': w.empId,
+              '中獎者姓名': w.name,
+              '部門': w.dept || '',
+              '職稱': w.title || ''
+            });
+          });
+        } else {
+          rows.push({
+            '獎別': r.tier,
+            '獎品名稱': r.prize,
+            '員工編號': '尚未開獎',
+            '中獎者姓名': '',
+            '部門': '',
+            '職稱': ''
+          });
+        }
+      });
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '2026勤紘科技尾牙中獎名單');
+      XLSX.writeFile(wb, '2026勤紘科技尾牙_中獎結果.xlsx');
+      showToast('已匯出「2026勤紘科技尾牙_中獎結果.xlsx」', 'success');
+    }
+
+    function confirmResetAll() {
+      showConfirm('重置抽獎紀錄', '確定要清除所有波次的已抽獎紀錄並恢復初始狀態嗎？', () => {
+        state.rounds.forEach(r => r.winners = []);
+        state.forfeitedEmpIds = [];
+        state.projector = { mode: 'STANDBY', roundId: null, rollingSlots: [], carouselIndex: 0 };
+        syncAndSave();
+        renderAll();
+        showToast('已重置所有抽獎紀錄', 'info');
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSavedState();
+      if (isProjectorWindow) {
+        document.getElementById('console-view').classList.add('hidden');
+        document.getElementById('projector-view').classList.remove('hidden');
+      }
+      renderAll();
+    });
+  </script>
+</body>
+</html>
