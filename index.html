@@ -382,18 +382,17 @@
       { id: "r_18", tier: "八獎", prize: "禮券6000", count: 2, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_19", tier: "八獎", prize: "ASUS 華碩Strix Scope II 96 Wireless 無線機械電競鍵盤", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
       { id: "r_20", tier: "八獎", prize: "禮券5000", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_21", tier: "八獎", prize: "APPLE HomePod mini 2", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_22", tier: "八獎", prize: "APPLE HomePod mini 2", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_23", tier: "九獎", prize: "STAUB圓形琺瑯鑄鐵鍋22cm-2.6L", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_24", tier: "九獎", prize: "Razer 雷蛇Basilisk V3 Pro 巴塞利斯蛇 V3 Pro 無線電競滑鼠", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_25", tier: "九獎", prize: "Logitech 羅技Wave Keys 人體工學鍵盤+LIFT 人體工學垂直滑鼠", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_26", tier: "九獎", prize: "Philips 飛利浦 HX5070/01 Sonicare舒適清潔音波電動牙刷 2入", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
-      { id: "r_27", tier: "九獎", prize: "禮券3000", count: 3, excludeWinners: true, minTenure: 0, winners: [] }
+      { id: "r_21", tier: "八獎", prize: "APPLE HomePod mini 2", count: 2, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_22", tier: "九獎", prize: "STAUB圓形琺瑯鑄鐵鍋22cm-2.6L", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_23", tier: "九獎", prize: "Razer 雷蛇Basilisk V3 Pro 巴塞利斯蛇 V3 Pro 無線電競滑鼠", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_24", tier: "九獎", prize: "Logitech 羅技Wave Keys 人體工學鍵盤+LIFT 人體工學垂直滑鼠", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_25", tier: "九獎", prize: "Philips 飛利浦 HX5070/01 Sonicare舒適清潔音波電動牙刷 2入", count: 1, excludeWinners: true, minTenure: 0, winners: [] },
+      { id: "r_26", tier: "九獎", prize: "禮券3000", count: 3, excludeWinners: true, minTenure: 0, winners: [] }
     ];
 
-    const STORAGE_KEY = "zyxel_2026_lottery_v5";
-    const SCREEN_PAYLOAD_KEY = "zyxel_2026_screen_payload_v5";
-    const CHANNEL_NAME = "zyxel_2026_lottery_sync_v5";
+    const STORAGE_KEY = "zyxel_2026_lottery_v6";
+    const SCREEN_PAYLOAD_KEY = "zyxel_2026_screen_payload_v6";
+    const CHANNEL_NAME = "zyxel_2026_lottery_sync_v6";
     let channel = null;
     try {
       channel = new BroadcastChannel(CHANNEL_NAME);
@@ -406,7 +405,7 @@
       people: [],
       rounds: [],
       reverseOrder: true,
-      selectedRoundId: "r_27",
+      selectedRoundId: "r_26",
       bottomTab: "winners",
       preAssignedMap: {},
       absentEmpIds: []
@@ -489,7 +488,7 @@
       state.people = JSON.parse(JSON.stringify(DEFAULT_PEOPLE));
       state.rounds = JSON.parse(JSON.stringify(DEFAULT_ROUNDS));
       state.reverseOrder = true;
-      state.selectedRoundId = "r_27";
+      state.selectedRoundId = "r_26";
       state.bottomTab = "winners";
       state.absentEmpIds = [];
       recomputeFairAssignments();
@@ -793,7 +792,6 @@
       });
     }
 
-    // 按一下即自動滾動 1.2 秒並抽出揭曉，不需再按停止鍵
     function handleMainDrawAction() {
       if (isRolling) return;
       startAutoDraw("all");
@@ -848,7 +846,6 @@
         });
       }, 65);
 
-      // 1.2 秒後自動停止滾動並直接揭曉得主
       autoStopTimeout = setTimeout(() => {
         stopRollingAndCommit();
       }, 1200);
@@ -971,7 +968,7 @@
 
     function restoreDefaultData() {
       if (isRolling) return;
-      if (!confirm("確定要還原為最新內建的 38 人名單與 28 波次獎項嗎？")) return;
+      if (!confirm("確定要還原為最新內建的 38 人名單與 27 波次（38 名額）獎項嗎？")) return;
       localStorage.removeItem(STORAGE_KEY);
       loadState();
       renderAll();
