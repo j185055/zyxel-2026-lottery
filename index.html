@@ -119,7 +119,7 @@
               <span class="text-slate-300">|</span>
               <h1 class="font-black text-base sm:text-lg text-slate-900 leading-none">2026 勤紘科技尾牙｜現場抽獎系統</h1>
             </div>
-            <p class="text-xs text-slate-500 mt-1">共 <span id="headerTotalPeople">38</span> 位同仁 ｜ 總計 <span id="headerTotalPrizes">38</span> 個獎項（四獎以上限滿一年資格，採用零偏差等機率分配）</p>
+            <p class="text-xs text-slate-500 mt-1">共 <span id="headerTotalPeople">38</span> 位同仁 ｜ 總計 <span id="headerTotalPrizes">38</span> 個獎項（四獎以上限滿一年資格，支援留空轉現場遊戲 PK）</p>
           </div>
         </div>
 
@@ -243,7 +243,7 @@
               <span id="stageResultProgress" class="text-xs font-bold text-slate-500">已抽出 0 / 3 位</span>
             </div>
 
-            <div id="stageWinnersContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div id="stageWinnersContainer" class="grid grid-cols-1 gap-3">
               <!-- JS 動態渲染本波得主 -->
             </div>
           </div>
@@ -253,9 +253,9 @@
       <!-- 底部：中獎名單與參加名單總覽 -->
       <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4 bg-slate-50/70">
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
             <button onclick="switchBottomTab('winners')" id="tabWinnersBtn" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-bold transition">
-              已中獎名單 (<span id="tabWinnersCount">0</span>)
+              已中獎／PK 保留名單 (<span id="tabWinnersCount">0</span>)
             </button>
             <button onclick="switchBottomTab('participants')" id="tabParticipantsBtn" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-bold transition">
               全體參加名單 (<span id="tabParticipantsCount">38</span>)
@@ -390,9 +390,9 @@
       { id: "r_26", tier: "九獎", prize: "禮券3000", count: 3, excludeWinners: true, minTenure: 0, winners: [] }
     ];
 
-    const STORAGE_KEY = "zyxel_2026_lottery_v6";
-    const SCREEN_PAYLOAD_KEY = "zyxel_2026_screen_payload_v6";
-    const CHANNEL_NAME = "zyxel_2026_lottery_sync_v6";
+    const STORAGE_KEY = "zyxel_2026_lottery_v7";
+    const SCREEN_PAYLOAD_KEY = "zyxel_2026_screen_payload_v7";
+    const CHANNEL_NAME = "zyxel_2026_lottery_sync_v7";
     let channel = null;
     try {
       channel = new BroadcastChannel(CHANNEL_NAME);
@@ -429,7 +429,11 @@
       const alreadyWonIds = new Set();
       state.rounds.forEach(r => {
         if (r.excludeWinners) {
-          r.winners.forEach(w => alreadyWonIds.add(w.empId));
+          r.winners.forEach(w => {
+            if (!w.isPkPending && w.empId) {
+              alreadyWonIds.add(w.empId);
+            }
+          });
         }
       });
       const absentSet = new Set(state.absentEmpIds || []);
@@ -531,8 +535,9 @@
     }
 
     // ==================== 4. 顯示文字格式化 ====================
-    function formatPersonText(p) {
-      return p.empId ? `${p.empId} ${p.name}` : p.name;
+    function formatPersonText(w) {
+      if (w.isPkPending) return "🏆 保留名額｜現場遊戲 PK 爭奪戰";
+      return w.empId ? `${w.empId} ${w.name}` : w.name;
     }
 
     function getOrderedRounds() {
@@ -541,6 +546,13 @@
 
     function getCurrentRound() {
       return state.rounds.find(r => r.id === state.selectedRoundId) || getOrderedRounds()[0];
+    }
+
+    function buildPkCandidateOptions() {
+      const absentSet = new Set(state.absentEmpIds || []);
+      const presentPeople = state.people.filter(p => !absentSet.has(p.empId));
+      return `<option value="">-- 請選擇現場 PK 優勝者 --</option>` +
+        presentPeople.map(p => `<option value="${p.empId}">${p.empId} ${p.name}</option>`).join("");
     }
 
     // ==================== 5. 主控台 UI 渲染 ====================
@@ -569,22 +581,24 @@
       container.innerHTML = ordered.map(r => {
         const isSelected = r.id === state.selectedRoundId;
         const isDone = r.winners.length >= r.count;
+        const pkCount = r.winners.filter(w => w.isPkPending).length;
         return `
           <div onclick="selectRound('${r.id}')" class="p-3.5 rounded-xl border cursor-pointer transition select-none ${
             isSelected
               ? "bg-blue-50/80 border-blue-500 shadow-xs"
               : isDone
-              ? "bg-slate-50/70 border-slate-200 opacity-75 hover:opacity-100"
+              ? "bg-slate-50/70 border-slate-200 opacity-80 hover:opacity-100"
               : "bg-white border-slate-200 hover:border-slate-300"
           }">
             <div class="flex items-center justify-between gap-2 mb-1">
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="px-2 py-0.5 rounded text-xs font-black ${
                   isSelected ? "bg-blue-600 text-white" : "bg-slate-800 text-white"
                 }">${r.tier}</span>
                 ${r.minTenure >= 1 ? `<span class="text-[11px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">🔒 滿一年</span>` : ""}
+                ${pkCount > 0 ? `<span class="text-[11px] font-bold text-orange-700 bg-orange-100 px-1.5 py-0.5 rounded border border-orange-300">🏆 含 ${pkCount} 名PK保留</span>` : ""}
               </div>
-              <span class="text-xs font-bold ${isDone ? "text-emerald-600" : "text-slate-500"}">
+              <span class="text-xs font-bold shrink-0 ${isDone ? "text-emerald-600" : "text-slate-500"}">
                 ${isDone ? "✓ 已抽完" : `${r.winners.length} / ${r.count} 名`}
               </span>
             </div>
@@ -636,22 +650,50 @@
       const winnersBox = document.getElementById("stageWinnersContainer");
       if (round.winners.length === 0) {
         winnersBox.innerHTML = `
-          <div class="col-span-full py-10 text-center rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 text-sm font-medium">
+          <div class="py-10 text-center rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 text-sm font-medium">
             尚未開獎，請點擊上方按鈕開始抽獎
           </div>
         `;
       } else {
-        winnersBox.innerHTML = round.winners.map((w, idx) => `
-          <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-3 animate-pop-in">
-            <div>
-              <span class="text-xs font-black text-emerald-700 block mb-0.5">🎉 得主 #${idx + 1}</span>
-              <span class="text-lg font-black text-slate-900">${formatPersonText(w)}</span>
+        const candidateOptions = buildPkCandidateOptions();
+        winnersBox.innerHTML = round.winners.map((w, idx) => {
+          if (w.isPkPending) {
+            return `
+              <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 flex flex-wrap items-center justify-between gap-3 animate-pop-in">
+                <div>
+                  <span class="text-xs font-black text-amber-800 block mb-0.5">🏆 名額 #${idx + 1}｜已留空轉現場遊戲 PK</span>
+                  <span class="text-base font-black text-amber-950">等待最後現場遊戲 PK 決出優勝者</span>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <select onchange="assignPkWinner('${round.id}', ${idx}, this.value)" class="px-3 py-1.5 rounded-xl bg-white border border-amber-400 text-slate-800 text-xs font-bold focus:outline-none focus:border-blue-500">
+                    ${candidateOptions}
+                  </select>
+                  <button onclick="redrawSingleWinner('${round.id}', ${idx}, true)" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition">
+                    改為系統補抽
+                  </button>
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 animate-pop-in">
+              <div>
+                <span class="text-xs font-black text-emerald-700 block mb-0.5">
+                  ${w.fromPk ? `🏆 得主 #${idx + 1}（現場遊戲 PK 優勝）` : `🎉 得主 #${idx + 1}`}
+                </span>
+                <span class="text-lg font-black text-slate-900">${formatPersonText(w)}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="holdForPk('${round.id}', ${idx})" class="px-3 py-1.5 rounded-xl bg-amber-100 border border-amber-300 hover:bg-amber-200 text-amber-900 text-xs font-bold transition shrink-0">
+                  留空（轉現場 PK）
+                </button>
+                <button onclick="redrawSingleWinner('${round.id}', ${idx}, false)" class="px-3 py-1.5 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-bold transition shrink-0">
+                  重抽此位
+                </button>
+              </div>
             </div>
-            <button onclick="redrawSingleWinner('${round.id}', ${idx})" class="px-3 py-1.5 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-bold transition shrink-0">
-              重抽此位
-            </button>
-          </div>
-        `).join("");
+          `;
+        }).join("");
       }
     }
 
@@ -669,26 +711,53 @@
             <th class="py-3 px-4">獎項波次</th>
             <th class="py-3 px-4">獎品內容</th>
             <th class="py-3 px-4">員工編號</th>
-            <th class="py-3 px-4">姓名</th>
+            <th class="py-3 px-4">得主 / 狀態</th>
             <th class="py-3 px-4 text-right">操作</th>
           </tr>
         `;
 
+        const candidateOptions = buildPkCandidateOptions();
         const rows = [];
         getOrderedRounds().forEach(r => {
           r.winners.forEach((w, idx) => {
-            if (!keyword || w.name.toLowerCase().includes(keyword) || (w.empId || "").toLowerCase().includes(keyword) || r.tier.toLowerCase().includes(keyword) || r.prize.toLowerCase().includes(keyword)) {
-              rows.push(`
-                <tr class="hover:bg-slate-50">
-                  <td class="py-3 px-4 font-black text-slate-800">${r.tier}</td>
-                  <td class="py-3 px-4 text-slate-600 max-w-md truncate">${r.prize}</td>
-                  <td class="py-3 px-4 font-mono font-bold text-slate-700">${w.empId || "-"}</td>
-                  <td class="py-3 px-4 font-black text-slate-900">${w.name}</td>
-                  <td class="py-3 px-4 text-right">
-                    <button onclick="redrawSingleWinner('${r.id}', ${idx})" class="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold">重抽此位</button>
-                  </td>
-                </tr>
-              `);
+            const nameStr = w.isPkPending ? "留空（現場遊戲 PK）" : w.name;
+            if (!keyword || nameStr.toLowerCase().includes(keyword) || (w.empId || "").toLowerCase().includes(keyword) || r.tier.toLowerCase().includes(keyword) || r.prize.toLowerCase().includes(keyword)) {
+              if (w.isPkPending) {
+                rows.push(`
+                  <tr class="bg-amber-50/60 hover:bg-amber-50">
+                    <td class="py-3 px-4 font-black text-slate-800">${r.tier}</td>
+                    <td class="py-3 px-4 text-slate-700 max-w-md truncate">${r.prize}</td>
+                    <td class="py-3 px-4 font-mono font-bold text-amber-700">待 PK</td>
+                    <td class="py-3 px-4 font-black text-amber-800">🏆 保留名額（現場遊戲 PK 爭奪戰）</td>
+                    <td class="py-3 px-4 text-right">
+                      <div class="inline-flex items-center gap-1.5">
+                        <select onchange="assignPkWinner('${r.id}', ${idx}, this.value)" class="px-2 py-1 rounded-lg bg-white border border-amber-400 text-slate-800 text-xs font-bold">
+                          ${candidateOptions}
+                        </select>
+                        <button onclick="redrawSingleWinner('${r.id}', ${idx}, true)" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold">補抽</button>
+                      </div>
+                    </td>
+                  </tr>
+                `);
+              } else {
+                rows.push(`
+                  <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-4 font-black text-slate-800">${r.tier}</td>
+                    <td class="py-3 px-4 text-slate-600 max-w-md truncate">${r.prize}</td>
+                    <td class="py-3 px-4 font-mono font-bold text-slate-700">${w.empId || "-"}</td>
+                    <td class="py-3 px-4 font-black text-slate-900">
+                      ${w.name}
+                      ${w.fromPk ? `<span class="ml-1.5 px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-bold">PK 優勝</span>` : ""}
+                    </td>
+                    <td class="py-3 px-4 text-right">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button onclick="holdForPk('${r.id}', ${idx})" class="px-2 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 hover:bg-amber-200 text-xs font-bold">留空 PK</button>
+                        <button onclick="redrawSingleWinner('${r.id}', ${idx}, false)" class="px-2 py-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold">重抽此位</button>
+                      </div>
+                    </td>
+                  </tr>
+                `);
+              }
             }
           });
         });
@@ -710,7 +779,9 @@
         const wonMap = {};
         state.rounds.forEach(r => {
           r.winners.forEach(w => {
-            wonMap[w.empId] = `${r.tier}｜${r.prize}`;
+            if (!w.isPkPending && w.empId) {
+              wonMap[w.empId] = `${r.tier}｜${r.prize}`;
+            }
           });
         });
 
@@ -737,7 +808,7 @@
       }
     }
 
-    // ==================== 6. 抽獎核心操作與大螢幕同步 ====================
+    // ==================== 6. 抽獎核心操作與留空轉 PK 邏輯 ====================
     function selectRound(id) {
       if (isRolling) return;
       state.selectedRoundId = id;
@@ -805,7 +876,9 @@
     function getRollingPool(round) {
       const alreadyWonIds = new Set();
       if (round.excludeWinners) {
-        state.rounds.forEach(r => r.winners.forEach(w => alreadyWonIds.add(w.empId)));
+        state.rounds.forEach(r => r.winners.forEach(w => {
+          if (!w.isPkPending && w.empId) alreadyWonIds.add(w.empId);
+        }));
       }
       const absentSet = new Set(state.absentEmpIds || []);
       return state.people.filter(p => {
@@ -895,17 +968,80 @@
       });
     }
 
-    function redrawSingleWinner(roundId, winnerIndex) {
+    // 留空（轉現場 PK）：取消原得主並移出後續獎池，此格位轉為保留 PK 名額
+    function holdForPk(roundId, winnerIndex) {
       if (isRolling) return;
       const round = state.rounds.find(r => r.id === roundId);
       if (!round || !round.winners[winnerIndex]) return;
 
       const removed = round.winners[winnerIndex];
-      if (!confirm(`確定要取消「${formatPersonText(removed)}」的【${round.tier}】中獎資格並重新抽出一位嗎？`)) return;
+      if (!confirm(`確定要取消「${formatPersonText(removed)}」的得獎資格，並將此【${round.tier}】名額留空轉為「現場遊戲 PK」嗎？`)) return;
 
       if (!state.absentEmpIds) state.absentEmpIds = [];
       if (removed.empId && !state.absentEmpIds.includes(removed.empId)) {
         state.absentEmpIds.push(removed.empId);
+      }
+
+      round.winners[winnerIndex] = {
+        empId: "",
+        name: "現場遊戲 PK 保留名額",
+        isPkPending: true
+      };
+
+      recomputeFairAssignments();
+      saveState();
+      renderAll();
+
+      if (round.id === state.selectedRoundId) {
+        broadcastToScreen({
+          type: "REVEAL",
+          round,
+          totalDrawn: state.rounds.reduce((s, r) => s + r.winners.length, 0),
+          totalPrizes: state.rounds.reduce((s, r) => s + r.count, 0)
+        });
+      }
+    }
+
+    // 遊戲分出勝負後，手動指定 PK 優勝者
+    function assignPkWinner(roundId, winnerIndex, selectedEmpId) {
+      if (!selectedEmpId) return;
+      const round = state.rounds.find(r => r.id === roundId);
+      const person = state.people.find(p => p.empId === selectedEmpId);
+      if (!round || !person) return;
+
+      round.winners[winnerIndex] = {
+        empId: person.empId,
+        name: person.name,
+        fromPk: true
+      };
+
+      recomputeFairAssignments();
+      saveState();
+      playWinSound();
+      triggerConfetti();
+      renderAll();
+
+      state.selectedRoundId = roundId;
+      broadcastToScreen({
+        type: "REVEAL",
+        round,
+        totalDrawn: state.rounds.reduce((s, r) => s + r.winners.length, 0),
+        totalPrizes: state.rounds.reduce((s, r) => s + r.count, 0)
+      });
+    }
+
+    function redrawSingleWinner(roundId, winnerIndex, fromPendingPk = false) {
+      if (isRolling) return;
+      const round = state.rounds.find(r => r.id === roundId);
+      if (!round || !round.winners[winnerIndex]) return;
+
+      const removed = round.winners[winnerIndex];
+      if (!fromPendingPk) {
+        if (!confirm(`確定要取消「${formatPersonText(removed)}」的【${round.tier}】中獎資格並重新抽出一位嗎？`)) return;
+        if (!state.absentEmpIds) state.absentEmpIds = [];
+        if (removed.empId && !state.absentEmpIds.includes(removed.empId)) {
+          state.absentEmpIds.push(removed.empId);
+        }
       }
 
       round.winners.splice(winnerIndex, 1);
@@ -1029,7 +1165,8 @@
             "獎項內容": r.prize,
             "名額": r.count,
             "員工編號": "",
-            "中獎人姓名": "（尚未開獎）"
+            "中獎人姓名": "（尚未開獎）",
+            "備註": ""
           });
         } else {
           r.winners.forEach(w => {
@@ -1038,7 +1175,8 @@
               "獎項內容": r.prize,
               "名額": r.count,
               "員工編號": w.empId || "",
-              "中獎人姓名": w.name
+              "中獎人姓名": w.isPkPending ? "（留空：現場遊戲 PK 保留名額）" : w.name,
+              "備註": w.fromPk ? "現場遊戲 PK 優勝" : ""
             });
           });
         }
@@ -1160,7 +1298,8 @@
     let lastRenderedSig = "";
     function renderScreenPayload(payload) {
       if (!payload) return;
-      const sig = `${payload.type}_${payload.timestamp || ""}_${payload.rollingText || ""}_${payload.round?.id || ""}_${payload.round?.winners?.length || 0}`;
+      const winnersSig = (payload.round?.winners || []).map(w => `${w.empId}_${w.isPkPending ? 1 : 0}_${w.fromPk ? 1 : 0}`).join("|");
+      const sig = `${payload.type}_${payload.timestamp || ""}_${payload.rollingText || ""}_${payload.round?.id || ""}_${winnersSig}`;
       if (sig === lastRenderedSig) return;
       lastRenderedSig = sig;
 
@@ -1200,17 +1339,33 @@
         document.getElementById("screenRollingText").textContent = payload.rollingText;
         winnersGrid.innerHTML = "";
       } else if (payload.type === "REVEAL") {
-        statusBadge.textContent = "恭喜以下幸運得主！";
+        const hasPendingPk = r.winners.some(w => w.isPkPending);
+        statusBadge.textContent = hasPendingPk ? "本波結果（含現場遊戲 PK 保留名額）" : "恭喜以下幸運得主！";
         rollingBox.classList.add("hidden");
-        triggerConfetti();
-        winnersGrid.innerHTML = r.winners.map(w => `
-          <div class="p-6 rounded-3xl bg-gradient-to-b from-white/15 to-white/5 backdrop-blur-md border border-amber-300/50 shadow-xl animate-pop-in text-center">
-            <div class="text-xs font-bold tracking-widest text-amber-300 uppercase mb-1">WINNER</div>
-            <div class="text-2xl md:text-3xl font-black text-white tracking-wide">
-              ${formatPersonText(w)}
+        if (!hasPendingPk) triggerConfetti();
+
+        winnersGrid.innerHTML = r.winners.map(w => {
+          if (w.isPkPending) {
+            return `
+              <div class="p-6 rounded-3xl bg-gradient-to-b from-amber-500/30 to-orange-500/20 backdrop-blur-md border-2 border-amber-400 shadow-xl animate-pop-in text-center">
+                <div class="text-xs font-black tracking-widest text-amber-300 uppercase mb-1">RESERVED FOR GAME PK</div>
+                <div class="text-xl md:text-2xl font-black text-amber-200 tracking-wide">
+                  🏆 保留名額｜現場遊戲 PK 爭奪戰
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <div class="p-6 rounded-3xl bg-gradient-to-b from-white/15 to-white/5 backdrop-blur-md border border-amber-300/50 shadow-xl animate-pop-in text-center">
+              <div class="text-xs font-bold tracking-widest text-amber-300 uppercase mb-1">
+                ${w.fromPk ? "GAME PK CHAMPION" : "WINNER"}
+              </div>
+              <div class="text-2xl md:text-3xl font-black text-white tracking-wide">
+                ${formatPersonText(w)}
+              </div>
             </div>
-          </div>
-        `).join("");
+          `;
+        }).join("");
       }
     }
 
@@ -1249,7 +1404,7 @@
         announceRound();
 
         window.addEventListener("keydown", (e) => {
-          if (e.code === "Space" && document.activeElement.tagName !== "INPUT") {
+          if (e.code === "Space" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "SELECT") {
             e.preventDefault();
             handleMainDrawAction();
           }
